@@ -7,12 +7,45 @@ Roadmap items are plans and ideas, not promises - the app labels them that way.
 
 from __future__ import annotations
 
-APP_VERSION = "v21"
-VERSION_LABEL = "21.0"
+APP_VERSION = "v22"
+VERSION_LABEL = "22.0"
 RELEASED = "2026-12-13"
 
 # Newest first. "date" only where it is known exactly.
 CHANGELOG: list[dict] = [
+    {
+        "version": "22.0",
+        "date": "2026-12-13",
+        "items": {
+            "uz": [
+                "🎨 KIUT ranglaridagi yangi koʻrinish, kunduzgi va tungi rejim",
+                "🗓 Talaba kundaligi: dars jadvali (toq/juft haftalar), guruhdoshlarga ulashish",
+                "🔔 Dars oldidan eslatma va 07:00 dagi ertalabki xabar",
+                "⏰ Muddatlar va imtihonlar: 1 kun va 2 soat oldin eslatma, botda «Bajarildi» tugmasi",
+                "🎓 GPA kalkulyatori va KIUT xizmatlari havolalari",
+                "🔎 Yoʻqolgan buyumlar: rasm, joy va sana, oʻxshash topilmalar haqida xabar",
+                "🤖 Botda yangi menyu va /today, /news, /events buyruqlari",
+            ],
+            "ru": [
+                "🎨 Новый вид в цветах KIUT, светлая и тёмная тема",
+                "🗓 Дневник студента: расписание (чётные/нечётные недели), можно поделиться с группой",
+                "🔔 Напоминание перед парой и утреннее сообщение в 07:00",
+                "⏰ Дедлайны и экзамены: напоминания за день и за 2 часа, кнопка «Готово» в боте",
+                "🎓 Калькулятор GPA и ссылки на сервисы KIUT",
+                "🔎 Бюро находок: фото, место и дата, уведомления о похожих находках",
+                "🤖 Новое меню в боте и команды /today, /news, /events",
+            ],
+            "en": [
+                "🎨 A new look in KIUT colours, light and dark mode",
+                "🗓 Student planner: timetable (odd/even weeks), share it with your group",
+                "🔔 A reminder before each class and a 07:00 morning message",
+                "⏰ Deadlines and exams: reminders a day and 2 hours before, a “Done” button in the bot",
+                "🎓 GPA calculator and links to KIUT services",
+                "🔎 Lost & found: photo, place and date, alerts about similar items",
+                "🤖 A new bot menu and the /today, /news, /events commands",
+            ],
+        },
+    },
     {
         "version": "21.0",
         "date": "2026-12-13",

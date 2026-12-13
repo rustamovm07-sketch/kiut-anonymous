@@ -3012,5 +3012,6 @@
   "app_lf_safety": "Qimmatbaho narsa yoki hujjat topsangiz, uni universitet maʼmuriyatiga topshirish ham mumkin. Uchrashuvni gavjum joyda, kampus ichida belgilang.",
   "app_err_lf_bad_date": "Sana notoʻgʻri: kelajak yoki 90 kundan eski boʻlmasin",
   "notify_lf_match_found": "🔎 Siz yoʻqotgan narsaga oʻxshash buyum topildi: <b>{title}</b>\nTekshirib koʻring!",
-  "notify_lf_match_lost": "🔎 Kimdir siz topgan buyumga oʻxshash narsani yoʻqotibdi: <b>{title}</b>"
+  "notify_lf_match_lost": "🔎 Kimdir siz topgan buyumga oʻxshash narsani yoʻqotibdi: <b>{title}</b>",
+  "notify_whats_new_v22": "✨ <b>KIUT Anonymous 22</b>\n\n🎨 Yangi koʻrinish — KIUT ranglarida, <b>kunduzgi va tungi rejim</b> bilan (Sozlamalar → Mavzu)\n\n🗓 <b>Talaba kundaligi</b> (Kampus):\n📚 Dars jadvali — toq/juft haftalar bilan, guruhdoshlarga bir bosishda ulashing\n🔔 Dars oldidan eslatma va har kuni 07:00 da bugungi darslar\n⏰ Muddatlar va imtihonlar — 1 kun va 2 soat oldin eslatamiz\n🎓 GPA kalkulyatori va KIUT xizmatlari (cabinet, LMS, kutubxona…)\n\n🔎 <b>Yoʻqolgan buyumlar</b> — yoʻqotdingizmi yoki topdingizmi? Eʼlon bering, oʻxshash topilma chiqsa, bot darhol xabar beradi\n\n🤖 Botda yangi menyu: /today — bugungi darslar, /news, /events\n\nIlovani oching 👇"
 }

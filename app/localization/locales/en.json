@@ -3012,5 +3012,6 @@
   "app_lf_safety": "Valuables and documents can also be handed to the university administration. Meet in a busy place on campus.",
   "app_err_lf_bad_date": "Invalid date: not in the future or older than 90 days",
   "notify_lf_match_found": "🔎 Something similar to what you lost was found: <b>{title}</b>\nTake a look!",
-  "notify_lf_match_lost": "🔎 Someone lost something similar to what you found: <b>{title}</b>"
+  "notify_lf_match_lost": "🔎 Someone lost something similar to what you found: <b>{title}</b>",
+  "notify_whats_new_v22": "✨ <b>KIUT Anonymous 22</b>\n\n🎨 A new look in KIUT colours, with <b>light and dark mode</b> (Settings → Theme)\n\n🗓 <b>Student planner</b> (Campus):\n📚 Timetable with odd/even weeks — share it with classmates in one tap\n🔔 A reminder before each class and today's classes every day at 07:00\n⏰ Deadlines and exams — reminders a day and 2 hours before\n🎓 GPA calculator and KIUT services (cabinet, LMS, library…)\n\n🔎 <b>Lost & found</b> — lost or found something? Post it and the bot tells you when a similar item shows up\n\n🤖 A new bot menu: /today — today's classes, /news, /events\n\nOpen the app 👇"
 }
