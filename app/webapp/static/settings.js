@@ -9,7 +9,10 @@
   const VERSION = 'v9';
 
   // Accent palettes: [primary, primary-2 (deeper), accent (lighter)].
+  // v22: "kiut" (the official KIUT blue, from kiut.uz) is the default for everyone.
+  const DEFAULT_ACCENT = 'kiut';
   const ACCENTS = {
+    kiut: ['#0096DB', '#0987C2', '#35AFF6'],
     violet: ['#8B5CF6', '#7C3AED', '#A78BFA'],
     blue: ['#3B82F6', '#2563EB', '#60A5FA'],
     pink: ['#EC4899', '#DB2777', '#F472B6'],
@@ -32,7 +35,7 @@
 
   function applyAccent(name) {
     const palette = ACCENTS[name];
-    if (!palette || name === 'violet') {
+    if (!palette || name === DEFAULT_ACCENT) {
       ['--primary', '--primary-rgb', '--primary-2', '--primary-2-rgb', '--accent', '--accent-rgb'].forEach((v) => root.style.removeProperty(v));
       return;
     }
@@ -48,14 +51,14 @@
   function applyLocal() {
     root.dataset.haptics = store.get('haptics', 'on');
     root.classList.toggle('reduce-motion', store.get('motion', 'full') === 'reduced');
-    applyAccent(store.get('accent', 'violet'));
+    applyAccent(store.get('accent', DEFAULT_ACCENT));
   }
 
   // The accent is a Premium perk: re-check whenever the profile is known.
   function enforceAccent() {
     const u = K.state.user;
-    if (u && !u.premium) applyAccent('violet');
-    else applyAccent(store.get('accent', 'violet'));
+    if (u && !u.premium) applyAccent(DEFAULT_ACCENT);
+    else applyAccent(store.get('accent', DEFAULT_ACCENT));
   }
 
   applyLocal(); // early, to avoid a flash of the default colour
@@ -147,6 +150,14 @@
 
       // v10: design. "Minimal" (light on the phone) for everyone, the others with Premium.
       const look = group('app_set_appearance');
+      // v22: light / dark / follow Telegram (for everyone; the Premium designs stay dark).
+      const modeRow = el('div', 'design-row mode-row');
+      const modeLabel = el('div', 'toggle-row__text');
+      modeLabel.appendChild(el('b', null, S('app_set_theme')));
+      modeLabel.appendChild(el('small', null, S(data.design && data.design !== 'minimal' ? 'app_set_theme_dark_only' : 'app_set_theme_sub')));
+      modeRow.append(modeLabel, ui.segmented([['auto', S('app_theme_auto')], ['light', S('app_theme_light')], ['dark', S('app_theme_dark')]],
+        K.getMode(), (m) => { haptic('select'); K.setMode(m); }));
+      look.list.appendChild(modeRow);
       const designRow = el('div', 'design-row');
       const designLabel = el('div', 'toggle-row__text');
       designLabel.appendChild(el('b', null, S('app_set_design')));
@@ -189,7 +200,7 @@
       label.appendChild(el('small', null, S('app_set_accent_sub')));
       if (!premium) label.querySelector('b').appendChild(lockBadge());
       const swatches = el('div', 'swatches');
-      const current = premium ? store.get('accent', 'violet') : 'violet';
+      const current = premium ? store.get('accent', DEFAULT_ACCENT) : DEFAULT_ACCENT;
       Object.entries(ACCENTS).forEach(([name, [p, , a]]) => {
         const sw = el('button', 'swatch' + (name === current ? ' is-active' : ''));
         sw.type = 'button';
@@ -197,7 +208,7 @@
         sw.setAttribute('aria-label', name);
         sw.appendChild(icon('check'));
         sw.addEventListener('click', () => {
-          if (!premium && name !== 'violet') { askPremium(); return; }
+          if (!premium && name !== DEFAULT_ACCENT) { askPremium(); return; }
           haptic('select');
           store.set('accent', name);
           applyAccent(name);

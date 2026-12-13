@@ -343,8 +343,11 @@ def test_bot_main_menu_buttons():
     buttons = _buttons(markup)
     assert buttons[0].web_app.url == "https://example.org/app"
     datas = {b.callback_data for b in buttons if b.callback_data}
-    assert {"m:help", "m:settings", "m:contact", "m:rules", "m:privacy"} <= datas
-    premium = next(b for b in buttons if b.web_app and "go=premium" in b.web_app.url)
+    assert {"m:help", "m:settings", "m:contact"} <= datas
+    # v22: rules, privacy and premium moved into the help screen
+    help_buttons = _buttons(inline.help_menu("uz", "https://example.org/app"))
+    assert {"m:rules", "m:privacy", "m:home"} <= {b.callback_data for b in help_buttons if b.callback_data}
+    premium = next(b for b in help_buttons if b.web_app and "go=premium" in b.web_app.url)
     assert premium.web_app.url == "https://example.org/app?go=premium"
     # without a Mini App URL the menu still works (no web_app buttons)
     assert all(b.web_app is None for b in _buttons(inline.main_menu("ru", "")))

@@ -1,0 +1,115 @@
+/* KIUT Anonymous v22 — student planner (planner.js): today card, timetable, deadlines, GPA, links. */
+
+.cp-module--planner .cp-module__icon { background: linear-gradient(135deg, #0096DB, #0A4A70); }
+.cp-module--links .cp-module__icon { background: linear-gradient(135deg, #14405E, #0F2F45); }
+
+.pl-card { display: block; width: 100%; text-align: left; padding: 14px; border-radius: var(--r-md, 18px); color: var(--label, var(--text));
+  background: var(--card); border: 1px solid var(--line); font: inherit; }
+button.pl-card { cursor: pointer; transition: transform .2s var(--spring, ease); }
+button.pl-card:active { transform: scale(.985); }
+.pl-list { display: flex; flex-direction: column; gap: 2px; padding: 6px; margin-top: 10px; }
+.pl-list__head { padding: 8px 8px 4px; font-size: 12.5px; font-weight: 650; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+
+/* today card (top of the Campus tab) */
+.pl-today { margin-bottom: 6px; background: var(--kiut-band, var(--grad)); color: #fff; border: 0; padding: 16px; }
+.pl-today__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.pl-today__title { display: flex; flex-direction: column; }
+.pl-today__title small { font-size: 12px; opacity: .78; text-transform: uppercase; letter-spacing: .05em; font-weight: 650; }
+.pl-today__title b { font-size: 18px; letter-spacing: -.01em; }
+.pl-week { flex: none; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 650; background: rgba(255, 255, 255, .16); }
+.pl-today__list { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; }
+.pl-today .pl-class { background: rgba(255, 255, 255, .1); }
+.pl-today .pl-class small, .pl-today .pl-class__time small { color: rgba(255, 255, 255, .72); }
+.pl-today__empty { margin: 10px 0 0; font-size: 13.5px; opacity: .9; }
+.pl-list .pl-today__empty { color: var(--muted); padding: 8px; opacity: 1; }
+.pl-today__task { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .16); font-size: 13.5px; }
+.pl-today__task svg { width: 16px; height: 16px; color: var(--kiut-gold, #FFD166); }
+.pl-today__task span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.pl-today .pl-due { color: #fff !important; opacity: .85; }
+
+/* a class row */
+.pl-class { position: relative; display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 14px; }
+.pl-class.is-tappable { cursor: pointer; }
+.pl-class.is-tappable:active { background: var(--fill-2); }
+.pl-class__time { flex: none; display: flex; flex-direction: column; align-items: flex-end; width: 46px; font-variant-numeric: tabular-nums; }
+.pl-class__time b { font-size: 14.5px; }
+.pl-class__time small { color: var(--dim); font-size: 11.5px; }
+.pl-class__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding-left: 12px; border-left: 3px solid var(--primary); }
+.pl-class__main b { font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-class__main small { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-kind--seminar .pl-class__main { border-left-color: #10B981; }
+.pl-kind--lab .pl-class__main { border-left-color: #F59E0B; }
+.pl-kind--practice .pl-class__main { border-left-color: #8B5CF6; }
+.pl-kind--other .pl-class__main { border-left-color: var(--dim); }
+.pl-class--done { opacity: .5; }
+.pl-badge { flex: none; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+.pl-badge--now { background: #12A150; color: #fff; }
+.pl-badge--next { background: var(--kiut-gold, #FFD166); color: #3B2A00; }
+
+/* day picker */
+.pl-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 6px; }
+.pl-day { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0; border-radius: 14px; font: inherit; cursor: pointer;
+  color: var(--text); background: var(--card); border: 1px solid var(--line); }
+.pl-day b { font-size: 13px; }
+.pl-day small { font-size: 11px; color: var(--dim); }
+.pl-day.is-today { border-color: rgba(var(--primary-rgb), .55); }
+.pl-day.is-active { background: var(--primary); border-color: var(--primary); color: #fff; }
+.pl-day.is-active small { color: rgba(255, 255, 255, .8); }
+.pl-foot { margin-top: 6px; }
+.pl-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+/* hub */
+.pl-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.pl-tool { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px; border-radius: var(--r-md, 18px);
+  font: inherit; text-align: left; cursor: pointer; color: var(--text); background: var(--card); border: 1px solid var(--line); }
+.pl-tool:active { transform: scale(.97); }
+.pl-tool__icon { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; color: #fff; background: var(--primary); }
+.pl-tool__icon svg { width: 19px; height: 19px; }
+.pl-tool__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pl-tool__text b { font-size: 14.5px; }
+.pl-tool__text small { color: var(--muted); font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
+.pl-count { position: absolute; top: 12px; right: 12px; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px; display: grid; place-items: center;
+  font-size: 12px; font-weight: 700; color: #fff; background: var(--primary-2); }
+.pl-remind { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.pl-remind > small { font-size: 12.5px; line-height: 1.45; }
+.pl-seg { width: 100%; }
+.pl-seg button { font-size: 12.5px; padding-left: 2px; padding-right: 2px; }
+.pl-remind .toggle-row { padding: 6px 0 0; background: none; border: 0; }
+
+/* deadlines */
+.pl-task { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 14px; }
+.pl-task.is-tappable { cursor: pointer; }
+.pl-task.is-tappable:active { background: var(--fill-2); }
+.pl-task.is-done .pl-task__main b { text-decoration: line-through; color: var(--muted); }
+.pl-check { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 9px; cursor: pointer;
+  border: 2px solid var(--line-2); color: transparent; background: none; }
+.pl-check svg { width: 15px; height: 15px; }
+.pl-check.is-on { background: #12A150; border-color: #12A150; color: #fff; }
+.pl-task__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.pl-task__main b { font-size: 14.5px; overflow-wrap: anywhere; }
+.pl-task__main small { color: var(--muted); font-size: 12px; line-height: 1.5; }
+.pl-kindtag { display: inline-block; padding: 0 7px; border-radius: 7px; font-size: 11px; font-weight: 700; color: var(--accent); background: rgba(var(--primary-rgb), .14); }
+.pl-kindtag--exam, .pl-kindtag--final, .pl-kindtag--midterm { color: #E5484D; background: rgba(229, 72, 77, .13); }
+.pl-due { font-weight: 600; }
+.pl-due--ok { color: var(--muted); }
+.pl-due--warn { color: #D98A00; }
+.pl-due--bad { color: #E5484D; }
+
+/* GPA */
+.pl-gpa { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 6px 0 12px; padding: 18px; text-align: center;
+  background: var(--kiut-band, var(--grad)); color: #fff; border: 0; }
+.pl-gpa small { font-size: 12.5px; opacity: .85; }
+.pl-gpa .muted { color: rgba(255, 255, 255, .78) !important; }
+.pl-gpa__value { font-size: 44px; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.pl-gpa__rows { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 10px; }
+.pl-gpa__row { display: grid; grid-template-columns: 1fr 64px 72px 40px; gap: 6px; align-items: center; }
+.pl-gpa__row .input { min-width: 0; padding-left: 10px; padding-right: 8px; }
+.pl-gpa__row .icon-btn { width: 40px; height: 40px; }
+
+/* links */
+.pl-links { display: flex; flex-direction: column; padding: 4px; margin-top: 8px; }
+.pl-link { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 14px; font: inherit; text-align: left; cursor: pointer;
+  color: var(--text); background: none; border: 0; }
+.pl-link:active { background: var(--fill-2); }
+.pl-link .pl-tool__text { flex: 1; }
+.pl-link > svg:last-child { color: var(--dim); width: 16px; height: 16px; }

@@ -606,7 +606,10 @@
 
   /* ---------------------------------------------------------------- tab */
 
+  // v22: the student planner and the official links come first (planner.js).
+  const planner = (fn) => () => K.planner && K.planner[fn]();
   const MODULES = [
+    ['planner', 'clock', planner('open')], ['links', 'link', planner('openLinks')],
     ['voice', 'megaphone', openVoice], ['events', 'calendar', openEvents],
     ['market', 'gift', openMarket], ['study', 'book', openStudy],
   ];
@@ -616,6 +619,9 @@
     if (!root) return;
     root.textContent = '';
     const d = campus.data;
+
+    // v22: today - classes and the next deadline
+    if (d && d.today && K.planner) root.appendChild(K.planner.todayCard(d.today));
 
     // KIUT news (from kiut.uz)
     root.appendChild(sectionTitle('📰 ' + S('app_news_title'), linkBtn(S('app_see_all'), openNews)));

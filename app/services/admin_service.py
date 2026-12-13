@@ -33,6 +33,7 @@ from app.database.models import (
     Broadcast,
     DatingProfile,
     Payment,
+    TimetableEntry,
     Poll,
     Post,
     PostComment,
@@ -143,7 +144,7 @@ async def dashboard(session: AsyncSession, online: int) -> dict:
         "pending_content": await content_service.count_pending(session),
         "posts": await scalar(select(func.count(Post.id)).where(Post.status == "approved")),
         "polls": await scalar(select(func.count(Poll.id)).where(Poll.status == "approved")),
-        "dating_profiles": await scalar(select(func.count(DatingProfile.id))),
+        "planner_users": await scalar(select(func.count(func.distinct(TimetableEntry.user_id)))),
         "revenue_30d": await billing_service.revenue(session, now - timedelta(days=30)),
         "revenue_total": await billing_service.revenue(session),
     }

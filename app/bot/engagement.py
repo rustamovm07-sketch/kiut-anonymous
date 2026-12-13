@@ -190,6 +190,27 @@ async def channel_autopost(bot, sf: async_sessionmaker[AsyncSession], settings: 
     return row is not None
 
 
+async def planner_reminders(notifier, sf: async_sessionmaker[AsyncSession]) -> int:
+    """v22: "your class starts in N minutes" and deadline reminders (a day / two hours before).
+    Rows are marked before sending, so a crash never repeats a reminder."""
+    import html
+
+    from app.services import planner_service
+
+    async with sf() as session:
+        classes = await planner_service.due_class_reminders(session)
+        tasks = await planner_service.due_task_reminders(session)
+        classes = [(uid, e.subject, e.starts, e.room) for uid, e in classes]
+        tasks = [(uid, t.title, t.subject, t.due_at, stage) for uid, t, stage in tasks]
+    for uid, subject, starts, room in classes:
+        notifier.user(uid, "notify_class_soon", go="timetable", subject=html.escape(subject), time=starts,
+                      room=html.escape(room or "—"))
+    for uid, title, subject, due_at, stage in tasks:
+        notifier.user(uid, "notify_task_day" if stage == 1 else "notify_task_soon", go="deadlines", title=html.escape(title),
+                      subject=html.escape(subject or "—"), time=due_at.astimezone(TASHKENT_TZ).strftime("%d.%m %H:%M"))
+    return len(classes) + len(tasks)
+
+
 async def event_reminders(notifier, sf: async_sessionmaker[AsyncSession]) -> int:
     """v21: one reminder per registered person, about 3 hours before an event starts
     (respects the "system" notification switch)."""

@@ -251,7 +251,7 @@ def test_bot_faq_message_and_menu():
         text = menu.faq_text(lang)
         assert len(text) < 4096 and text.count("<blockquote expandable>") == len(menu.BOT_FAQ)
         assert "{" not in text  # every placeholder filled
-    kb = inline.main_menu("uz", "https://example.org/app").inline_keyboard
+    kb = inline.help_menu("uz", "https://example.org/app").inline_keyboard  # v22: FAQ lives under Help
     assert any(b.callback_data == "m:faq" for row in kb for b in row)
     faq = inline.faq_menu("en", "https://example.org/app").inline_keyboard
     assert faq[0][0].web_app.url == "https://example.org/app?go=faq"

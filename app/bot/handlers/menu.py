@@ -62,14 +62,106 @@ async def _show(target: Message | CallbackQuery, text: str, markup) -> None:
 
 # ------------------------------------------------------------------ screens
 
-async def show_home(target: Message | CallbackQuery, lang: str) -> None:
-    await _show(target, t(lang, "bot_welcome"), inline.main_menu(lang, _url()))
+def is_panel_staff(user: User | None) -> bool:
+    """v22: anyone with a staff role (moderator, admin, organizer, university, viewer) sees the panel button."""
+    return user is not None and bool(admin_service.PERMISSIONS[admin_service.role_of(user, get_settings())])
+
+
+async def show_home(target: Message | CallbackQuery, lang: str, user: User | None = None) -> None:
+    await _show(target, t(lang, "bot_welcome"), inline.main_menu(lang, _url(), staff=is_panel_staff(user)))
 
 
 async def show_help(target: Message | CallbackQuery, lang: str) -> None:
     s = get_settings()
     await _show(target, t(lang, "bot_help", searches=s.free_hourly_searches, chats=s.free_active_chats),
-                inline.back_menu(lang, _url()))
+                inline.help_menu(lang, _url()))
+
+
+# ------------------------------------------------------------------ v22 campus screens in the bot
+
+def _when(moment) -> str:
+    from app.core.text import TASHKENT_TZ
+
+    return moment.astimezone(TASHKENT_TZ).strftime("%d.%m · %H:%M")
+
+
+async def today_text(session: AsyncSession, user: User | None, lang: str) -> str:
+    """Today's classes and the next deadlines (the student's own planner)."""
+    from app.services import planner_service
+
+    if user is None:
+        return t(lang, "bot_need_start")
+    data = await planner_service.today(session, user)
+    day = t(lang, f"app_day_{data['weekday']}")
+    parts = [t(lang, "bot_today_title", day=day, date=".".join(reversed(data["date"].split("-"))),
+               week=t(lang, f"app_pl_week_{data['parity']}")), ""]
+    if data["classes"]:
+        for c in data["classes"]:
+            mark = {"now": "🟢", "next": "🟡", "done": "▫️"}.get(c["state"], "🔹")
+            room = f" · {html.escape(c['room'])}" if c["room"] else ""
+            parts.append(f"{mark} <b>{c['starts']}–{c['ends']}</b> {html.escape(c['subject'])}"
+                         f" <i>({t(lang, 'app_pl_kind_' + c['kind'])}{room})</i>")
+    else:
+        parts.append(t(lang, "bot_today_free" if data["has_classes"] else "bot_today_setup"))
+    if data["tasks"]:
+        parts += ["", t(lang, "bot_today_tasks")]
+        from datetime import datetime
+
+        for task in data["tasks"]:
+            due = datetime.fromisoformat(task["due_at"])
+            parts.append(f"⏰ <b>{_when(due)}</b> — {html.escape(task['title'])}"
+                         f" <i>({t(lang, 'app_pl_task_' + task['kind'])})</i>")
+    return "\n".join(parts)
+
+
+async def show_today(target: Message | CallbackQuery, lang: str, session: AsyncSession, user: User | None) -> None:
+    await _show(target, await today_text(session, user, lang), inline.campus_menu(lang, _url(), "planner", "today"))
+
+
+async def news_text(session: AsyncSession, lang: str) -> str:
+    from app.services import news_service
+
+    items = (await news_service.latest(session, lang, 0, 6))["items"]
+    if not items:
+        return t(lang, "bot_news_empty")
+    lines = [t(lang, "bot_news_title"), ""]
+    for n in items:
+        date = f"{n['published'][8:10]}.{n['published'][5:7]} · " if n.get("published") else ""
+        lines.append(f"📰 <a href=\"{html.escape(n['url'], quote=True)}\">{html.escape(n['title'])}</a>\n"
+                     f"<i>{date}{html.escape(n['source'])}</i>")
+    lines += ["", t(lang, "bot_news_note")]
+    return "\n".join(lines)
+
+
+async def show_news(target: Message | CallbackQuery, lang: str, session: AsyncSession) -> None:
+    await _show(target, await news_text(session, lang), inline.campus_menu(lang, _url(), "news", "news"))
+
+
+async def events_text(session: AsyncSession, user: User | None, lang: str) -> str:
+    from app.services import events_service
+
+    if user is None:
+        return t(lang, "bot_need_start")
+    items = (await events_service.upcoming(session, user, "all", 0, 6))["items"]
+    if not items:
+        return t(lang, "bot_events_empty")
+    lines = [t(lang, "bot_events_title"), ""]
+    from datetime import datetime
+
+    for e in items:
+        tag = t(lang, "bot_event_official") if e.get("official") else t(lang, "bot_event_community")
+        venue = f" · {html.escape(e['venue'])}" if e.get("venue") else ""
+        seats = ""
+        if e.get("capacity"):
+            seats = " · " + t(lang, "bot_event_seats", going=e.get("going", 0), capacity=e["capacity"])
+        lines.append(f"📅 <b>{html.escape(e['title'])}</b>\n<i>{_when(datetime.fromisoformat(e['starts_at']))}{venue}"
+                     f" · {tag}{seats}</i>")
+    lines += ["", t(lang, "bot_events_note")]
+    return "\n".join(lines)
+
+
+async def show_events(target: Message | CallbackQuery, lang: str, session: AsyncSession, user: User | None) -> None:
+    await _show(target, await events_text(session, user, lang), inline.campus_menu(lang, _url(), "events", "events"))
 
 
 def about_text(lang: str) -> str:
@@ -176,9 +268,27 @@ async def cmd_privacy(message: Message, lang: str, state: FSMContext) -> None:
 
 
 @router.message(Command("menu", "cancel"))
-async def cmd_menu(message: Message, lang: str, state: FSMContext) -> None:
+async def cmd_menu(message: Message, lang: str, state: FSMContext, user: User | None = None) -> None:
     await state.clear()
-    await show_home(message, lang)
+    await show_home(message, lang, user)
+
+
+@router.message(Command("today", "bugun", "jadval"))
+async def cmd_today(message: Message, lang: str, session: AsyncSession, user: User | None, state: FSMContext) -> None:
+    await state.clear()
+    await show_today(message, lang, session, user)
+
+
+@router.message(Command("news", "yangiliklar"))
+async def cmd_news(message: Message, lang: str, session: AsyncSession, state: FSMContext) -> None:
+    await state.clear()
+    await show_news(message, lang, session)
+
+
+@router.message(Command("events", "tadbirlar"))
+async def cmd_events(message: Message, lang: str, session: AsyncSession, user: User | None, state: FSMContext) -> None:
+    await state.clear()
+    await show_events(message, lang, session, user)
 
 
 # ------------------------------------------------------------------ menu buttons
@@ -190,7 +300,13 @@ async def on_menu(
     action = callback_data.action
     if action == "home":
         await state.clear()
-        await show_home(callback, lang)
+        await show_home(callback, lang, user)
+    elif action == "today":
+        await show_today(callback, lang, session, user)
+    elif action == "news":
+        await show_news(callback, lang, session)
+    elif action == "events":
+        await show_events(callback, lang, session, user)
     elif action == "help":
         await show_help(callback, lang)
     elif action == "settings":

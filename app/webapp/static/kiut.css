@@ -1,0 +1,151 @@
+/* KIUT Anonymous v22 — the official KIUT look.
+
+   Colours come from the university's own site (kiut.uz):
+     KIUT blue #0096DB · hover #0987C2 · deep #075E87 · navy #0F2F45 · gold #FFD166
+     light: page #F4F8FB, ink #1E293B, muted #64748B, lines #E2E8F0
+     dark (kiut.uz night theme): page #111723, raised #171E2B, line #273142, ink #EAEFF7, link #35AFF6
+
+   <html data-design="minimal" data-theme="light|dark"> is set by app.js (Settings → Theme:
+   auto follows Telegram). The Premium designs (glass, amoled) always stay dark.
+   Loaded last: only variables and the few places that had a dark colour written in. */
+
+/* =========================================================== minimal · dark */
+
+:root[data-design="minimal"] {
+  --bg: #111723;
+  --bg-2: #141B28;
+  --card: #171E2B;
+  --card-2: #1D2534;
+  --card-3: #263041;
+  --line: rgba(234, 239, 247, .07);
+  --line-2: rgba(234, 239, 247, .12);
+  --glass: #171E2B;
+  --glass-strong: #1D2534;
+  --glass-tint: #182538;
+  --glass-line: rgba(234, 239, 247, .07);
+  --fill: rgba(234, 239, 247, .07);
+  --fill-2: rgba(234, 239, 247, .045);
+  --text: #EAEFF7;
+  --label: #EAEFF7;
+  --muted: #9AA5B4;
+  --label-2: #9AA5B4;
+  --dim: #6E7A8C;
+  --label-3: #6E7A8C;
+  --kiut-navy: #0F2F45;
+  --kiut-gold: #FFD166;
+  --kiut-band: linear-gradient(135deg, #0A5F8E 0%, #08496E 50%, #06334F 100%);
+  --elev: 0 0 #0000;
+}
+
+/* ========================================================== minimal · light */
+
+:root[data-design="minimal"][data-theme="light"] {
+  color-scheme: light;
+  --bg: #F4F8FB;
+  --bg-2: #FFFFFF;
+  --card: #FFFFFF;
+  --card-2: #F0F5FA;
+  --card-3: #E4ECF4;
+  --line: rgba(15, 47, 69, .09);
+  --line-2: rgba(15, 47, 69, .15);
+  --glass: #FFFFFF;
+  --glass-strong: #F0F5FA;
+  --glass-tint: #EAF5FC;
+  --glass-line: rgba(15, 47, 69, .09);
+  --fill: rgba(15, 47, 69, .06);
+  --fill-2: rgba(15, 47, 69, .04);
+  --text: #1E293B;
+  --label: #1E293B;
+  --muted: #56657A;
+  --label-2: #56657A;
+  --dim: #8592A3;
+  --label-3: #8592A3;
+  /* text-safe blue on white (the bright #35AFF6 is for dark backgrounds) */
+  --accent: #0A78B5;
+  --accent-rgb: 10, 120, 181;
+  --error: #D92D20;
+  --success: #12A150;
+  --kiut-band: linear-gradient(135deg, #0096DB 0%, #0A6FA6 55%, #075E87 100%);
+  --elev: 0 1px 2px rgba(2, 74, 110, .06), 0 8px 22px -14px rgba(2, 74, 110, .28);
+}
+
+/* ------------------------------------------------------ light: surfaces */
+
+[data-theme="light"] body { background: var(--bg); color: var(--text); }
+[data-theme="light"] :is(.card, .post, .list, .tile, .trend, .daily, .premium, .person, .profile-card, .kpi, .stat, .mod-card,
+  .cp-card, .cp-module, .cp-news, .cp-event, .cp-listing, .pl-card, .set-group .list, .search-card, .lang-option, .chat-row) {
+  box-shadow: var(--elev);
+  border-color: var(--line);
+}
+[data-theme="light"] .page { box-shadow: -12px 0 24px -18px rgba(2, 74, 110, .35); }
+[data-theme="light"] .tabbar { box-shadow: 0 10px 30px -14px rgba(2, 74, 110, .35); }
+[data-theme="light"] .sheet { box-shadow: 0 -12px 40px -20px rgba(2, 74, 110, .4); }
+[data-theme="light"] .sheet-backdrop { background: rgba(15, 47, 69, .38); }
+[data-theme="light"] .toast { background: #1E293B; color: #fff; box-shadow: 0 10px 24px -14px rgba(2, 74, 110, .6); }
+[data-theme="light"] .fab { box-shadow: 0 10px 22px -10px rgba(0, 150, 219, .7); }
+[data-theme="light"] .conn-banner { background: #1E293B; color: #fff; }
+[data-theme="light"] .msg--in .bubble { background: #FFFFFF; border: 1px solid var(--line); color: var(--text); }
+[data-theme="light"] .skeleton i { background: var(--card-3); }
+[data-theme="light"] :is(input, textarea, select, .input) { color: var(--text); }
+[data-theme="light"] ::placeholder { color: var(--dim); }
+
+/* ------------------------------------- light: text that was written white */
+
+[data-theme="light"] :is(.trend__text, .post__text, .mini-item__text, .phrase__text, .search-hit, .wyr__opt, .gift-tile,
+  .lux-card, .pin-bar, .person-status__mood, .frame-pick.is-active, .page__back, .segmented button.is-active,
+  .tabbar__item.is-active, .action--primary, .list__icon--gear) { color: var(--text); }
+[data-theme="light"] .tabbar__item.is-active { color: var(--primary-2); }
+[data-theme="light"] .segmented button.is-active { background: var(--primary-2); color: #fff; }
+[data-theme="light"] .chip.is-active { color: #fff; background: var(--primary-2); border-color: transparent; }
+[data-theme="light"] .action--primary { color: var(--primary-deep); }
+[data-theme="light"] .list__icon--gear { color: var(--primary-2); }
+[data-theme="light"] .kind-badge { color: var(--primary-deep); }
+[data-theme="light"] .msg--in .voice__play { color: var(--primary-2); background: rgba(var(--primary-rgb), .12); }
+[data-theme="light"] .memory-bar span { background: var(--fill); }
+[data-theme="light"] .event-card--admin .event-card__label { color: #8A6100; }
+[data-theme="light"] .daily { border-color: rgba(217, 119, 6, .25); }
+
+[data-theme="light"] :is(.shop-entry, .shop-tile, .staff-entry, .lux-level) { color: var(--text); }
+[data-theme="light"] .shop-tile__price { color: #8A6100; background: rgba(255, 209, 102, .35); }
+[data-theme="light"] .staff-banner { color: var(--primary-deep); }
+[data-theme="light"] .premium.is-active { background: linear-gradient(135deg, #0F2F45, #0A4A70) padding-box, linear-gradient(135deg, #FFD166, var(--primary)) border-box; }
+
+/* campus colours readable on white */
+[data-theme="light"] .cp-pill--ok { color: #0B7A3E; }
+[data-theme="light"] .cp-pill--warn { color: #8A5A00; }
+[data-theme="light"] .cp-pill--bad { color: #B42318; }
+[data-theme="light"] .cp-pill--work { color: #1D4ED8; }
+[data-theme="light"] .cp-pill { color: var(--primary-deep); }
+[data-theme="light"] .cp-pill--soft, [data-theme="light"] .cp-pill--muted { color: var(--muted); }
+[data-theme="light"] .cp-warn { color: #7A4F00; }
+[data-theme="light"] .cp-price { color: #B45309; }
+[data-theme="light"] .cp-timeline__row--staff p { color: #0B7A3E; }
+[data-theme="light"] .nick-gate { background: rgba(244, 248, 251, .92); }
+[data-theme="light"] .pl-due--warn { color: #B45309; }
+
+/* faint white fills / rims become faint navy */
+[data-theme="light"] :is(.wyr__opt, .viewer__close) { border-color: var(--line-2); background: var(--fill-2); }
+[data-theme="light"] .story-item__plus { box-shadow: 0 0 0 2.5px var(--bg); }
+
+/* design picker: the "minimal" sample shows the current theme */
+[data-theme="light"] .design-opt__art--minimal { background: #F4F8FB; border-color: var(--line-2); }
+[data-theme="light"] .design-opt__art--minimal i { background: #DCE6F0; }
+[data-theme="light"] .design-opt__art--minimal i:nth-child(3) { background: var(--primary); }
+.design-opt__art--minimal { background: #111723; }
+.design-opt__art--minimal i { background: #263041; }
+
+/* ===================================================== brand details (both) */
+
+/* Premium card: KIUT navy band with a gold rim (was violet) */
+:root[data-design="minimal"] .premium {
+  color: #fff;
+  background: linear-gradient(135deg, #0F2F45, #0A4A70) padding-box, linear-gradient(135deg, #FFD166, var(--primary) 60%, var(--primary-deep)) border-box;
+  box-shadow: 0 16px 34px -22px rgba(2, 74, 110, .8);
+}
+:root[data-design="minimal"] .premium :is(small, .premium__text small) { color: rgba(234, 239, 247, .72); }
+
+/* the KIUT mark: blue tile, white glyph */
+:root[data-design="minimal"] :is(.brandmark, .brandmark--sm) { background: var(--primary); color: #fff; }
+:root[data-design="minimal"] .greet__title { letter-spacing: -.02em; }
+:root[data-design="minimal"] .section-title { color: var(--muted); }
+.mode-row .segmented { width: 100%; }

@@ -6,7 +6,7 @@ import logging
 from typing import Any, Awaitable, Callable
 
 from aiogram import BaseMiddleware
-from aiogram.types import CallbackQuery, Message, TelegramObject
+from aiogram.types import CallbackQuery, InlineQuery, Message, TelegramObject
 
 from app.core.security import RateLimiter
 from app.localization import resolve_language, t
@@ -42,11 +42,20 @@ class ThrottlingMiddleware(BaseMiddleware):
                 return None
             return await handler(event, data)
 
+        if isinstance(event, InlineQuery):
+            # v22 (audit): every keystroke of "@bot ..." is a query and may create a poll draft;
+            # too many are dropped without an answer (Telegram simply shows nothing new).
+            if await self.limiter.hit(f"iq:{user.id}", self.message_limit * 3, self.window):
+                return await handler(event, data)
+            return None
+
         allowed = await self.limiter.hit(f"msg:{user.id}", self.message_limit, self.window)
         if allowed:
             return await handler(event, data)
 
-        # Warn only once per window, then drop silently.
-        if isinstance(event, Message) and await self.limiter.hit(f"warn:{user.id}", 1, self.window):
+        # Warn only once per window, then drop silently. v22 (audit): never in a group - the
+        # warning would be posted into the group chat for everyone to see.
+        private = isinstance(event, Message) and event.chat.type == "private"
+        if private and await self.limiter.hit(f"warn:{user.id}", 1, self.window):
             await event.answer(t(resolve_language(user.language_code), "throttled"))
         return None

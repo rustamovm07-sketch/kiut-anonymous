@@ -22,6 +22,15 @@ Arxitektura, DB sxemasi va xavfsizlik tahlili: [docs/ARCHITECTURE.md](docs/ARCHI
 | 12. v10.5: do'stlar bilan 2–4 kishilik guruhlar (yaratish — Premium), chatlarni va xabarlarni tanlab o'chirish, mikrofon ruxsati bir marta | ✅ tayyor (`alembic upgrade head` — migratsiya 0012) |
 | 13. v17: Stars do'koni (Plus … VIP+ tariflari, ballar, boost/spin, stikerlar, sovg'alar), stikerlar, ball tikib o'ynash, xodimlar istalgan odamga yozadi, admin tozalash vositalari, tiniqroq ovoz | ✅ tayyor (`alembic upgrade head` — migratsiya 0013) |
 
+## v22 — rasmiy KIUT ko'rinishi, Talaba kundaligi, yangi bot menyusi va xodimlar paneli (migratsiya 0015)
+
+- **Rasmiy ko'rinish** (`kiut.css`, `app.js`): kiut.uz ranglari (ko'k `#0096DB`, to'q ko'k, oltin). Minimal dizaynda **kunduzgi/tungi rejim**: «Avto» (Telegram mavzusiga moslashadi), «Kunduzgi», «Tungi» — Sozlamalar → Mavzu. Shisha va AMOLED doim tungi.
+- **Talaba kundaligi** (`planner_service`, `planner.js`): shaxsiy dars jadvali (toq/juft hafta), muddatlar (topshiriq, oraliq, yakuniy, loyiha…), GPA kalkulyatori (4.0 va 5 lik tizim, faqat qurilmada), KIUT xizmatlari havolalari (cabinet, intranet, LMS, kutubxona, qabul). Kampus tepasida «Bugun» kartasi.
+- **Eslatmalar**: dars boshlanishidan 10/15/30/60 daqiqa oldin (yoki o'chiq) va muddatdan 1 kun hamda 2 soat oldin — har biri bir marta. Jadval va muddatlar faqat egasiga ko'rinadi.
+- **Bot**: yangi bosh menyu (Bugun, Dars jadvali, Yangiliklar, Tadbirlar, Student Voice, Muddatlar, Yordam…), `/today`, `/news`, `/events`; FAQ/qoidalar/maxfiylik «Yordam» ichida. Birinchi til Telegram tilidan olinadi.
+- **Xodimlar paneli** (`/admin`, `handlers/panel.py`): rolga qarab statistika, shikoyatlar, murojaatlar, Student Voice, tadbirlarni tasdiqlash, foydalanuvchi qidirish va bloklash. Eski buyruqlar ro'yxati — `/commands`.
+- **Audit tuzatishlari** — `docs/BOT_AUDIT.md`. Migratsiya faqat 3 ta yangi jadval qo'shadi; mavjud ma'lumotlar o'zgarmaydi.
+
 ## v21 — Kampus: KIUT yangiliklari, Student Voice, tadbirlar, bozor, Study Hub (migratsiya 0014)
 
 - **Kampus tabi** (`campus.js`, `campus.css`) «Tanishuv» o'rnida. Tanishuv yopildi: `dating.js` yuklanmaydi, `/api/dating` faqat `DATING_ENABLED=true` bo'lsa ulanadi. Kod va jadvallar **o'chirilmagan** (profillar saqlanadi).

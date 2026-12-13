@@ -181,7 +181,7 @@ html.is-bg *, html.is-bg *::before, html.is-bg *::after,
 .memory__card[disabled] { cursor: default; }
 .memory-bar { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; font-size: 13px; font-weight: 650; }
 .memory-bar span { padding: 3px 10px; border-radius: 999px; background: rgba(255, 255, 255, .07); }
-.memory-bar .is-you { color: #C4B5FD; }
+.memory-bar .is-you { color: var(--accent); }
 .memory-bar .is-partner { color: #F9A8D4; }
 .memory-stars { font-size: 22px; letter-spacing: 2px; }
 .reduce-motion .memory__card { transition: none; }

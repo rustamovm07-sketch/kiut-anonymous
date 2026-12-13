@@ -206,7 +206,7 @@
         ['app_kpi_queue', s.in_queue, 'clock'], ['app_kpi_premium', s.premium, 'crown'],
         ['app_kpi_pending', s.pending_content, 'inbox'], ['app_kpi_reports', s.open_reports, 'flag'],
         ['app_kpi_banned', s.banned, 'block'], ['app_kpi_posts', s.posts, 'feather'],
-        ['app_kpi_polls', s.polls, 'poll'], ['app_kpi_dating', s.dating_profiles, 'heart'],
+        ['app_kpi_polls', s.polls, 'poll'], ['app_kpi_planner', s.planner_users, 'calendar'],
       ].forEach(([key, value, ic]) => {
         const k = el('div', 'kpi');
         const i = el('span', 'kpi__icon');
@@ -1500,7 +1500,7 @@
     });
   }
 
-  K.adminTools = { openChatLog, openUser, openAllChats, staffChat };
+  K.adminTools = { openChatLog, openUser, openAllChats, staffChat, openAdmin };
 
   document.addEventListener('DOMContentLoaded', () => { $('open-admin').addEventListener('click', openAdmin); });
 })();

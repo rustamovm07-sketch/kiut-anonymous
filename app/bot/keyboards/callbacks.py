@@ -45,6 +45,15 @@ class GroupAnonCB(CallbackData, prefix="ga"):
     value: str = ""
 
 
+class PanelCB(CallbackData, prefix="pn"):
+    """v22 staff panel in the bot: home | stats | reports | support | voice | events | find |
+    ev_pub / ev_rej (item = event id) | ban (item = user id, value = 1d | 7d | perm) | unban (item = user id)."""
+
+    action: str
+    item: int = 0
+    value: str = ""
+
+
 class GroupSettingsCB(CallbackData, prefix="gs"):
     """v8 group admin panel: anon_on | anon_off | lang_uz | lang_ru | lang_en | close."""
 

@@ -23,6 +23,13 @@ ACTIVITY_TOUCH_INTERVAL = timedelta(minutes=5)
 DEFAULT_START_LANGUAGE = "en"
 
 
+def start_language(telegram_code: str | None) -> str:
+    """v22 (audit): the first language follows the person's Telegram app (uz / ru / en);
+    anything else or unknown -> the English default as before."""
+    code = (telegram_code or "").lower().split("-")[0]
+    return code if code in SUPPORTED_LANGUAGES else DEFAULT_START_LANGUAGE
+
+
 def _clip(value: str | None, limit: int) -> str | None:
     if not isinstance(value, str):
         return None

@@ -17,7 +17,7 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.models import User
-from app.services import events_service, market_service, news_service, study_service, voice_service
+from app.services import events_service, market_service, news_service, planner_service, study_service, voice_service
 from app.services.errors import ServiceError
 from app.webapp.api.deps import Deps
 
@@ -76,6 +76,7 @@ def build(deps: Deps) -> APIRouter:
         return {
             "news": (await news_service.latest(session, user.language or "uz", 0, 8))["items"],
             "events": (await events_service.upcoming(session, user, "all", 0, 3))["items"],
+            "today": await planner_service.today(session, user),  # v22 student planner
             "options": {
                 "faculties": list(kiut.FACULTY_CHOICES),
                 "faculty_groups": kiut.groups_payload(),
@@ -300,6 +301,54 @@ def build(deps: Deps) -> APIRouter:
     async def study_moderate(target: str, item_id: int, body: ActionIn, user: User = Depends(deps.staff("study")),
                              session: AsyncSession = Depends(deps.session)):
         await study_service.moderate(session, user, target, item_id, body.action)
+        return {"ok": True}
+
+    # ================================================================ v22 student planner (private)
+
+    @router.get("/planner")
+    async def planner(user: User = Depends(deps.member), session: AsyncSession = Depends(deps.session)):
+        return await planner_service.overview(session, user)
+
+    @router.post("/planner/prefs")
+    async def planner_prefs(body: dict, user: User = Depends(deps.member), session: AsyncSession = Depends(deps.session)):
+        return {"prefs": planner_service.prefs_card(await planner_service.set_prefs(session, user, body))}
+
+    @router.post("/planner/classes")
+    async def planner_class_add(body: dict, user: User = Depends(deps.member), session: AsyncSession = Depends(deps.session)):
+        return {"class": planner_service.class_card(await planner_service.add_class(session, user, body))}
+
+    @router.post("/planner/classes/clear")
+    async def planner_class_clear(user: User = Depends(deps.member), session: AsyncSession = Depends(deps.session)):
+        return {"removed": await planner_service.clear_classes(session, user)}
+
+    @router.post("/planner/classes/{entry_id}")
+    async def planner_class_edit(entry_id: int, body: dict, user: User = Depends(deps.member),
+                                 session: AsyncSession = Depends(deps.session)):
+        return {"class": planner_service.class_card(await planner_service.edit_class(session, user, entry_id, body))}
+
+    @router.post("/planner/classes/{entry_id}/delete")
+    async def planner_class_delete(entry_id: int, user: User = Depends(deps.member), session: AsyncSession = Depends(deps.session)):
+        await planner_service.delete_class(session, user, entry_id)
+        return {"ok": True}
+
+    @router.post("/planner/tasks")
+    async def planner_task_add(body: dict, user: User = Depends(deps.member), session: AsyncSession = Depends(deps.session)):
+        return {"task": planner_service.task_card(await planner_service.add_task(session, user, body))}
+
+    @router.post("/planner/tasks/{task_id}")
+    async def planner_task_edit(task_id: int, body: dict, user: User = Depends(deps.member),
+                                session: AsyncSession = Depends(deps.session)):
+        return {"task": planner_service.task_card(await planner_service.edit_task(session, user, task_id, body))}
+
+    @router.post("/planner/tasks/{task_id}/done")
+    async def planner_task_done(task_id: int, body: dict, user: User = Depends(deps.member),
+                                session: AsyncSession = Depends(deps.session)):
+        task = await planner_service.set_done(session, user, task_id, bool(body.get("done", True)))
+        return {"task": planner_service.task_card(task)}
+
+    @router.post("/planner/tasks/{task_id}/delete")
+    async def planner_task_delete(task_id: int, user: User = Depends(deps.member), session: AsyncSession = Depends(deps.session)):
+        await planner_service.delete_task(session, user, task_id)
         return {"ok": True}
 
     # ================================================================ KIUT news

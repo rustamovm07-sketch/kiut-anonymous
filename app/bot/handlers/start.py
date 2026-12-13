@@ -54,8 +54,9 @@ async def cmd_start(
         sync_names=True,
     )
     if user.language is None:
-        # No language step any more: everyone starts in English and can switch in Settings.
-        await user_service.set_language(session, user, user_service.DEFAULT_START_LANGUAGE)
+        # v22 (audit): start in the person's Telegram language (uz / ru / en; unknown -> Uzbek),
+        # not always English - most KIUT students use Uzbek or Russian. Changeable in Settings.
+        await user_service.set_language(session, user, user_service.start_language(tg.language_code))
     lang = user.language
     # Remove the old reply keyboard from earlier versions of the bot.
     cleanup = await message.answer("KIUT Anonymous", reply_markup=ReplyKeyboardRemove())
@@ -73,10 +74,16 @@ async def cmd_start(
     if person_id is not None:
         await _send_open_app(message, lang, "bot_welcome", person_id)
         return
-    # v7: welcome with the full menu (open app, help, settings, contact the team, rules...).
-    await message.answer(t(lang, "bot_welcome"), reply_markup=inline.main_menu(lang, get_settings().webapp_url))
+    # v22: welcome with the home menu (app, today, campus, help...; staff also get their panel).
+    from app.bot.handlers.menu import is_panel_staff
+
+    await message.answer(t(lang, "bot_welcome"),
+                         reply_markup=inline.main_menu(lang, get_settings().webapp_url, staff=is_panel_staff(user)))
 
 
 @router.message()
 async def any_message(message: Message, lang: str, user: User | None) -> None:
-    await message.answer(t(lang, "bot_open_hint"), reply_markup=inline.main_menu(lang, get_settings().webapp_url))
+    from app.bot.handlers.menu import is_panel_staff
+
+    await message.answer(t(lang, "bot_open_hint"),
+                         reply_markup=inline.main_menu(lang, get_settings().webapp_url, staff=is_panel_staff(user)))

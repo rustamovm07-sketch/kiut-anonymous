@@ -139,6 +139,21 @@
       settings: () => K.settings && K.settings.open(),
       profile: () => K.social && K.social.openProfileEditor && K.social.openProfileEditor(),
       faq: () => K.faq && K.faq.open(),  // v9
+      // v22: tabs and the student planner (bot buttons "Today", "Timetable"...)
+      feed: () => K.setTab('feed'),
+      chat: () => K.setTab('chat'),
+      campus: () => K.setTab('campus'),
+      me: () => K.setTab('profile'),
+      planner: () => { K.setTab('campus'); if (K.planner) K.planner.open(); },
+      timetable: () => { K.setTab('campus'); if (K.planner) K.planner.openTimetable(); },
+      deadlines: () => { K.setTab('campus'); if (K.planner) K.planner.openTasks(); },
+      gpa: () => { K.setTab('campus'); if (K.planner) K.planner.openGpa(); },
+      links: () => { K.setTab('campus'); if (K.planner) K.planner.openLinks(); },
+      news: () => { K.setTab('campus'); if (K.campus) K.campus.openNews(); },
+      events: () => { K.setTab('campus'); if (K.campus) K.campus.openEvents(); },
+      voice: () => { K.setTab('campus'); if (K.campus) K.campus.openVoice(); },
+      // v22: the bot's staff panel opens the web admin panel (the server checks the role)
+      admin: () => { if (K.state.user && K.state.user.staff && K.adminTools) K.adminTools.openAdmin(); },
     };
     if (go && actions[go]) setTimeout(actions[go], 350);
   }

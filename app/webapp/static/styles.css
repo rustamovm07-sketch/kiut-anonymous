@@ -8,13 +8,14 @@
   --line: rgba(255, 255, 255, .06);
   --line-2: rgba(255, 255, 255, .1);
   /* Brand accent. Premium members can switch it (settings.js sets these on <html>). */
-  --primary: #8B5CF6;
-  --primary-rgb: 139, 92, 246;
-  --primary-2: #7C3AED;
-  --primary-2-rgb: 124, 58, 237;
-  --primary-deep: #6D28D9;
-  --accent: #A78BFA;
-  --accent-rgb: 167, 139, 250;
+  /* v22: the official KIUT blue (kiut.uz) */
+  --primary: #0096DB;
+  --primary-rgb: 0, 150, 219;
+  --primary-2: #0987C2;
+  --primary-2-rgb: 9, 135, 194;
+  --primary-deep: #075E87;
+  --accent: #35AFF6;
+  --accent-rgb: 53, 175, 246;
   --accent-soft: rgba(var(--primary-rgb), .14);
   --text: #FFFFFF;
   --muted: #A1A1AA;

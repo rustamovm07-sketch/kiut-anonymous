@@ -72,15 +72,40 @@
 
   // "minimal" for everyone; Premium may choose "glass" or "amoled" (the server decides).
   // The last design is remembered on the phone so the next start does not flash another one.
-  const DESIGNS = { minimal: '#0E0E13', glass: '#09090F', amoled: '#000000' };
+  // v22: the official KIUT look. "minimal" has a light and a dark mode (KIUT blue on white /
+  // on the kiut.uz night navy); "auto" follows Telegram's own theme. Glass and AMOLED stay dark.
+  const DESIGNS = { minimal: '#111723', glass: '#09090F', amoled: '#000000' };
+  const LIGHT_COLOR = '#F4F8FB';
   const DESIGN_KEY = 'kiut.design';
+  const MODE_KEY = 'kiut.mode';
+  const MODES = ['auto', 'light', 'dark'];
+
+  function getMode() {
+    try {
+      const fromLink = new URLSearchParams(location.search).get('theme');
+      if (MODES.includes(fromLink)) return fromLink;
+    } catch (_) { /* old webview */ }
+    try { const m = localStorage.getItem(MODE_KEY); return MODES.includes(m) ? m : 'auto'; } catch (_) { return 'auto'; }
+  }
+
+  function systemScheme() {
+    if (tg && (tg.colorScheme === 'light' || tg.colorScheme === 'dark')) return tg.colorScheme;
+    try { return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; } catch (_) { return 'dark'; }
+  }
 
   function paintDesign(name) {
     const design = DESIGNS[name] ? name : 'minimal';
-    document.documentElement.dataset.design = design;
-    const color = DESIGNS[design];
+    const root = document.documentElement;
+    const mode = getMode();
+    const scheme = design !== 'minimal' ? 'dark' : (mode === 'auto' ? systemScheme() : mode);
+    root.dataset.design = design;
+    root.dataset.theme = scheme;
+    root.style.colorScheme = scheme;
+    const color = scheme === 'light' ? LIGHT_COLOR : DESIGNS[design];
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = color;
+    const cs = document.querySelector('meta[name="color-scheme"]');
+    if (cs) cs.content = scheme;
     if (tg) {
       try {
         tg.setHeaderColor(color);
@@ -89,6 +114,15 @@
       } catch (_) { /* older clients */ }
     }
     return design;
+  }
+
+  function setMode(mode) {
+    if (!MODES.includes(mode)) return;
+    try { localStorage.setItem(MODE_KEY, mode); } catch (_) { /* private mode */ }
+    paintDesign(document.documentElement.dataset.design);
+  }
+  if (tg && tg.onEvent) {
+    try { tg.onEvent('themeChanged', () => { if (getMode() === 'auto') paintDesign(document.documentElement.dataset.design); }); } catch (_) { /* old client */ }
   }
 
   function applyDesign(view) {
@@ -2096,7 +2130,7 @@
     tg, $, S, rich, escapeHtml, el, icon, haptic, toast, api,
     fmtDate, fmtShortDate, fmtTime, fmtClock,
     openSheet, closeSheet, confirmSheet, actionButton, richSheet, languageSheet, deleteSheet,
-    setTab, syncChrome, setOnline, renderProfile, refreshProfile, applyDesign,
+    setTab, syncChrome, setOnline, renderProfile, refreshProfile, applyDesign, setMode, getMode,
     sendOrQueue, applyI18n, send, setChat, addMessage, addSystem, persist, scrollToBottom, pickImage,
     startSearch, updatePartnerStatus, openViewer, input: () => $('input'), autoGrow,
     openChat, toLobby, chatName, limitSheet, renderChatList, blobToBase64, compressImage,

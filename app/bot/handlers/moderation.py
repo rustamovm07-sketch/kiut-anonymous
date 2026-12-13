@@ -37,7 +37,10 @@ async def on_moderate(
         )
     except ServiceError:
         await callback.answer(t(lang, "admin_already_moderated"), show_alert=True)
-        await callback.message.edit_reply_markup(reply_markup=None)
+        try:
+            await callback.message.edit_reply_markup(reply_markup=None)
+        except Exception:  # v22 (audit): an old message can no longer be edited
+            pass
         return
     await callback.answer()
     if notifier is not None and obj.author_id is not None:
@@ -45,4 +48,10 @@ async def on_moderate(
         notifier.user(obj.author_id, f"notify_{kind}_{'approved' if callback_data.approve else 'rejected'}")
     verdict = t(lang, "admin_approved" if callback_data.approve else "admin_rejected")
     who = html.escape(callback.from_user.full_name)
-    await callback.message.edit_text(f"{callback.message.html_text}\n\n<b>{verdict}</b> — {who}")
+    try:
+        await callback.message.edit_text(f"{callback.message.html_text}\n\n<b>{verdict}</b> — {who}")
+    except Exception:  # the decision is saved; only the label could not be added
+        try:
+            await callback.message.edit_reply_markup(reply_markup=None)
+        except Exception:
+            pass

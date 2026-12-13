@@ -1,4 +1,6 @@
-"""Minimal in-bot moderation for ADMIN_IDS until the web admin panel (Phase 5)."""
+"""Text commands for ADMIN_IDS (/stats, /reports, /user, /ban, /unban; /commands lists them).
+
+v22: /admin opens the button panel (panel.py) for every staff role; these stay as shortcuts."""
 
 from __future__ import annotations
 
@@ -24,7 +26,8 @@ from app.webapp.hub import ChatHub
 logger = logging.getLogger(__name__)
 router = Router(name="admin")
 router.message.filter(IsAdmin())
-router.callback_query.filter(IsAdmin())
+# v22: report buttons are checked per permission inside the handler (moderators may act on
+# reports from the staff panel too; a permanent ban needs "ban_perm").
 
 
 def _parse_user_id(raw: str) -> int | None:
@@ -32,7 +35,7 @@ def _parse_user_id(raw: str) -> int | None:
     return int(raw) if raw.isdigit() and len(raw) <= 18 else None
 
 
-@router.message(Command("admin"))
+@router.message(Command("commands"))
 async def cmd_admin(message: Message, lang: str) -> None:
     await message.answer(t(lang, "admin_help"))
 
@@ -159,9 +162,18 @@ async def on_report_action(
     session: AsyncSession,
     lang: str,
     hub: ChatHub | None = None,
+    user=None,
 ) -> None:
+    from app.core.config import get_settings
+    from app.services import admin_service
+
+    settings = get_settings()
+    needed = "ban_perm" if callback_data.action == "perm" else "reports"
+    if user is None or not admin_service.can(user, settings, needed):
+        await callback.answer(t(lang, "admin_forbidden"), show_alert=True)
+        return
     await callback.answer()
-    if callback_data.action not in {"1d", "7d", "perm", "dismiss"}:
+    if callback_data.action not in {"1d", "7d", "perm", "dismiss"} or callback.message is None:
         return
     result = await moderation_service.resolve_report(
         session, callback_data.report_id, callback_data.action, callback.from_user.id

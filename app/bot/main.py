@@ -64,6 +64,7 @@ def build_dispatcher(
     dp.pre_checkout_query.outer_middleware(db)
     # v8: the bot joining / leaving groups and inline mode (@bot in any chat).
     dp.my_chat_member.outer_middleware(db)
+    dp.inline_query.outer_middleware(throttling)  # v22 (audit): inline queries were not rate limited
     dp.inline_query.outer_middleware(db)
 
     dp.include_routers(*get_routers())
@@ -74,7 +75,8 @@ async def setup_bot_ui(bot: Bot, settings: Settings) -> None:
     def commands(lang: str) -> list[BotCommand]:
         return [
             BotCommand(command=name, description=t(lang, f"cmd_{name}"))
-            for name in ("start", "help", "faq", "contact", "settings", "about", "rules", "privacy")
+            for name in ("start", "today", "news", "events", "help", "faq", "contact", "settings", "about", "rules",
+                         "privacy")
         ]
 
     def group_commands(lang: str) -> list[BotCommand]:
@@ -89,6 +91,15 @@ async def setup_bot_ui(bot: Bot, settings: Settings) -> None:
         await bot.set_my_commands(group_commands(lang), scope=BotCommandScopeAllGroupChats(), language_code=lang)
     await bot.set_my_commands(commands("uz"))
     await bot.set_my_commands(group_commands("uz"), scope=BotCommandScopeAllGroupChats())
+    # v22: ADMIN_IDS also see /admin (the staff panel) in their "/" menu.
+    from aiogram.types import BotCommandScopeChat
+
+    for admin_id in settings.admin_id_set:
+        try:
+            await bot.set_my_commands([BotCommand(command="admin", description=t("uz", "cmd_admin"))] + commands("uz"),
+                                      scope=BotCommandScopeChat(chat_id=admin_id))
+        except Exception as exc:  # the admin never opened the bot
+            logger.debug("admin commands for %s skipped: %s", admin_id, exc)
     if settings.channel_id.strip():
         try:
             from app.services import channel_service
@@ -130,6 +141,7 @@ async def maintenance_loop(
                 task.add_done_callback(_BACKGROUND.discard)
             if notifier is not None and notifier.bot is not None:
                 await engagement.event_reminders(notifier, session_factory)
+                await engagement.planner_reminders(notifier, session_factory)  # v22 classes / deadlines
             if since_jobs >= JOBS_INTERVAL:
                 since_jobs = 0
                 await engagement.housekeeping(hub, session_factory, settings)

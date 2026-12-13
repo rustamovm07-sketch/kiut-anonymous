@@ -111,7 +111,8 @@ class Notifier:
                 if not force and not await wants(session, user_id, kind):
                     return
                 lang = user_lang(user)
-                markup = inline.open_app(lang, self._settings.webapp_url)
+                go = kwargs.pop("go", None)  # v22: the button opens that part of the app (?go=planner ...)
+                markup = inline.open_app(lang, inline.app_url(self._settings.webapp_url, go))
                 await safe_send(self.bot, session, user, t(lang, key, **kwargs), reply_markup=markup)
         except Exception:
             logger.exception("notification %s to user id=%s failed", key, user_id)

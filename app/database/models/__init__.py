@@ -151,5 +151,14 @@ from app.database.models.campus import (
     VoiceCaseOwner,
     VoiceUpdate,
 )
+from app.database.models.planner import (
+    CLASS_KINDS,
+    REMINDER_CHOICES,
+    TASK_KINDS,
+    WEEK_PARITY,
+    PlannerPrefs,
+    PlannerTask,
+    TimetableEntry,
+)
 
 __all__ = [name for name in dir() if not name.startswith("_")]

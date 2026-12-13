@@ -26,9 +26,17 @@ async def on_error(event: ErrorEvent) -> bool:
     lang = resolve_language(
         source.from_user.language_code if source is not None and source.from_user else None
     )
-    if target is not None:
+    # v22 (audit): a button under an old / deleted message has no answerable message
+    # (InaccessibleMessage): answer the button instead of failing inside the error handler.
+    if update.callback_query is not None:
+        try:
+            await update.callback_query.answer(t(lang, "error_generic"), show_alert=False)
+        except Exception:
+            pass
+        return True
+    if target is not None and getattr(target, "chat", None) is not None and target.chat.type == "private":
         try:
             await target.answer(t(lang, "error_generic"))
-        except TelegramAPIError:
+        except (TelegramAPIError, AttributeError):
             pass
     return True

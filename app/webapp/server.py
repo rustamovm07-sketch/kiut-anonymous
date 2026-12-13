@@ -168,8 +168,8 @@ def create_app(
         )
         await _pay_referral(session, user)  # a referral the daily cap held back earlier
         if user.language is None:
-            # No language step: start in English, switch any time in Settings -> Language.
-            await user_service.set_language(session, user, user_service.DEFAULT_START_LANGUAGE)
+            # No language step: start in the Telegram app's language (uz / ru / en, else English).
+            await user_service.set_language(session, user, user_service.start_language(ident.language_code))
         await user_service.touch_activity(session, user, via_bot=False)  # "last seen" for friends
         lang = user.language
         from app.services import profile_service
