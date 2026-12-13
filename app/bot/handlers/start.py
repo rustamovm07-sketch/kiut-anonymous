@@ -54,7 +54,7 @@ async def cmd_start(
         sync_names=True,
     )
     if user.language is None:
-        # v22 (audit): start in the person's Telegram language (uz / ru / en; unknown -> Uzbek),
+        # v22 (audit): start in the person's Telegram language (uz / ru / en; unknown -> English),
         # not always English - most KIUT students use Uzbek or Russian. Changeable in Settings.
         await user_service.set_language(session, user, user_service.start_language(tg.language_code))
     lang = user.language
@@ -70,6 +70,16 @@ async def cmd_start(
 
         await start_anon(message, state, session, user, payload[3:], lang)
         return
+    if payload and payload.startswith("tt_"):
+        # v22.1: a classmate's timetable link -> open the app on the import screen
+        from app.services.planner_service import normalize_code
+
+        code = normalize_code(payload[3:])
+        url = get_settings().webapp_url
+        if code and url:
+            await message.answer(t(lang, "bot_tt_shared"),
+                                 reply_markup=inline.open_app(lang, f"{url}{'&' if '?' in url else '?'}tt={code}"))
+            return
     person_id = _profile_link_id(payload)
     if person_id is not None:
         await _send_open_app(message, lang, "bot_welcome", person_id)

@@ -112,7 +112,11 @@ class Notifier:
                     return
                 lang = user_lang(user)
                 go = kwargs.pop("go", None)  # v22: the button opens that part of the app (?go=planner ...)
-                markup = inline.open_app(lang, inline.app_url(self._settings.webapp_url, go))
+                task_id = kwargs.pop("task_id", None)  # v22.1: deadline reminder -> "Done" button
+                if task_id:
+                    markup = inline.task_reminder(lang, self._settings.webapp_url, task_id)
+                else:
+                    markup = inline.open_app(lang, inline.app_url(self._settings.webapp_url, go))
                 await safe_send(self.bot, session, user, t(lang, key, **kwargs), reply_markup=markup)
         except Exception:
             logger.exception("notification %s to user id=%s failed", key, user_id)

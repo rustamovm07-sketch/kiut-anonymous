@@ -30,6 +30,8 @@ Arxitektura, DB sxemasi va xavfsizlik tahlili: [docs/ARCHITECTURE.md](docs/ARCHI
 - **Bot**: yangi bosh menyu (Bugun, Dars jadvali, Yangiliklar, Tadbirlar, Student Voice, Muddatlar, Yordam…), `/today`, `/news`, `/events`; FAQ/qoidalar/maxfiylik «Yordam» ichida. Birinchi til Telegram tilidan olinadi.
 - **Xodimlar paneli** (`/admin`, `handlers/panel.py`): rolga qarab statistika, shikoyatlar, murojaatlar, Student Voice, tadbirlarni tasdiqlash, foydalanuvchi qidirish va bloklash. Eski buyruqlar ro'yxati — `/commands`.
 - **Audit tuzatishlari** — `docs/BOT_AUDIT.md`. Migratsiya faqat 3 ta yangi jadval qo'shadi; mavjud ma'lumotlar o'zgarmaydi.
+- **v22.1** (migratsiya 0016, faqat yangi ustunlar): bir darsni bir nechta kunga birdan qo'shish, tugash vaqti avtomatik (+80 daq), oraliq "bo'sh vaqt"; o'quv haftasini to'g'rilash (toq/juft); jadvalni guruhdoshlarga kod/havola bilan ulashish (`/start tt_KOD`, faqat darslar, kim ulashgani ko'rinmaydi); ertalabki xabar (07:00); muddatlar guruhlangan, tez sana tugmalari, eslatma ostida "✅ Bajarildi".
+- **Yo'qolgan buyumlar** (Kampus): alohida bo'lim — yo'qotdim / topdim, joy va sana, bitta rasm (EXIF serverda o'chiriladi), o'xshash e'lonlarni so'zlar bo'yicha moslash va egasiga bot xabari, egasini tekshirish bo'yicha maslahatlar.
 
 ## v21 — Kampus: KIUT yangiliklari, Student Voice, tadbirlar, bozor, Study Hub (migratsiya 0014)
 

@@ -9,6 +9,7 @@ from app.bot.keyboards.callbacks import (
     MenuCB,
     ModerationCB,
     PanelCB,
+    PlannerCB,
     SupportStaffCB,
 )
 from app.localization import SUPPORTED_LANGUAGES, t
@@ -31,6 +32,14 @@ def open_app(lang: str, url: str) -> InlineKeyboardMarkup | None:
     return InlineKeyboardMarkup(
         inline_keyboard=[[InlineKeyboardButton(text=t(lang, "btn_open_app"), web_app=WebAppInfo(url=url))]]
     )
+
+
+def task_reminder(lang: str, url: str, task_id: int) -> InlineKeyboardMarkup:
+    """v22.1 under a deadline reminder: mark it done right here, or open the list."""
+    row = [InlineKeyboardButton(text=t(lang, "btn_task_done"), callback_data=PlannerCB(action="done", item=task_id).pack())]
+    if url:
+        row.append(InlineKeyboardButton(text=t(lang, "btn_deadlines"), web_app=WebAppInfo(url=app_url(url, "deadlines"))))
+    return InlineKeyboardMarkup(inline_keyboard=[row])
 
 
 def _menu(text: str, action: str) -> InlineKeyboardButton:

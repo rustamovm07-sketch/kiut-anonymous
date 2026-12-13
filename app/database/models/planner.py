@@ -65,4 +65,11 @@ class PlannerPrefs(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     class_reminder: Mapped[int] = mapped_column(Integer, default=15)  # minutes, 0 = off
     task_reminders: Mapped[bool] = mapped_column(Boolean, default=True)
+    # v22.1: the university counts study weeks from the semester start, not ISO weeks - the student
+    # says which week it is now and we flip the ISO parity if needed.
+    week_flip: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    morning_digest: Mapped[bool] = mapped_column(Boolean, default=True, server_default="1")  # 07:00 "today" message
+    digest_sent: Mapped[str | None] = mapped_column(String(10))  # Tashkent date of the last morning message
+    # A code the owner can give classmates to copy the timetable (no names or ids are shown).
+    share_code: Mapped[str | None] = mapped_column(String(12), unique=True)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)

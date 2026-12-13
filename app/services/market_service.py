@@ -13,12 +13,13 @@ from __future__ import annotations
 
 import logging
 import re
-from datetime import timedelta
+from datetime import date, timedelta
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.text import clean_text, contains_link
+from app.core.config import Settings
+from app.core.text import TASHKENT_TZ, clean_text, contains_link
 from app.database.base import utcnow
 from app.database.models import (
     LISTING_ACTIVE,
@@ -41,6 +42,18 @@ ACTIVE_LIMIT = 10  # active listings per person
 DAILY_LIMIT = 5
 PRICE_MAX = 100_000_000
 PAGE = 20
+# v22.1 lost & found
+LOST_FOUND = ("lost", "found")
+PLACE_MAX = 80
+LOST_DAYS_BACK = 90
+PHOTO_SIDE = 1280
+MATCH_DAYS = 45
+MATCH_LIMIT = 5
+_WORD_RE = re.compile(r"[^\W\d_]{3,}", re.UNICODE)
+# filler words that say nothing about the thing itself (uz / ru / en)
+_STOP = {"yoqotdim", "qotdim", "qotgan", "qoldi", "qolgan", "yoqoldi", "topdim", "topgan", "topildi", "kimning", "egasi", "iltimos", "bilan",
+         "uchun", "rangli", "qora", "потерял", "потеряла", "нашел", "нашёл", "нашла", "найден", "чей",
+         "пожалуйста", "lost", "found", "please", "with", "the", "and", "near", "black", "white"}
 _PHONE_RE = re.compile(r"(?:\+?998|\b0)?[\s\-()]*\d{2}[\s\-()]*\d{3}[\s\-]*\d{2}[\s\-]*\d{2}\b")
 
 
@@ -64,8 +77,29 @@ def _fields(data: dict) -> dict:
     else:
         price = min(price, PRICE_MAX)
     category = data.get("category")
-    return {"title": title, "description": desc, "price": price,
-            "category": category if category in LISTING_CATEGORIES else "other"}
+    category = category if category in LISTING_CATEGORIES else "other"
+    place = " ".join(clean_text(data.get("place") or "", PLACE_MAX).split())[:PLACE_MAX]
+    _check_text(place)
+    happened = None
+    if category in LOST_FOUND:
+        price = None  # nothing is sold here
+        happened = _day(data.get("happened_on"))
+    return {"title": title, "description": desc, "price": price, "category": category,
+            "place": place, "happened_on": happened}
+
+
+def _day(value: object) -> str | None:
+    """Optional YYYY-MM-DD, not in the future and not older than LOST_DAYS_BACK."""
+    if not value:
+        return None
+    try:
+        day = date.fromisoformat(str(value)[:10])
+    except ValueError:
+        raise ServiceError("lf_bad_date", 400) from None
+    today = utcnow().astimezone(TASHKENT_TZ).date()
+    if day > today or day < today - timedelta(days=LOST_DAYS_BACK):
+        raise ServiceError("lf_bad_date", 400)
+    return day.isoformat()
 
 
 async def create(session: AsyncSession, user: User, data: dict) -> MarketListing:
@@ -121,10 +155,76 @@ async def renew(session: AsyncSession, user: User, listing_id: int) -> MarketLis
     return listing
 
 
-async def delete(session: AsyncSession, user: User, listing_id: int) -> None:
+async def delete(session: AsyncSession, user: User, listing_id: int, settings: Settings | None = None) -> None:
     listing = await _own(session, user, listing_id)
+    photo = listing.photo
     await session.delete(listing)
     await session.commit()
+    if settings is not None and photo:
+        from app.services import media_service
+
+        media_service.delete_file(settings, "market", photo)
+
+
+# ------------------------------------------------------------------ v22.1 photo (any listing)
+
+async def set_photo(session: AsyncSession, settings: Settings, user: User, listing_id: int, raw: str | None) -> str | None:
+    """Add / replace (raw = base64 image) or remove (raw = None) the listing's one photo.
+    The image is re-encoded on the server (EXIF / location data removed)."""
+    from app.services import media_service
+
+    listing = await _own(session, user, listing_id)
+    if listing.status == LISTING_HIDDEN:
+        raise ServiceError("market_hidden", 409)
+    old = listing.photo
+    listing.photo = media_service.save_file(settings, "market", media_service.process_image(raw, PHOTO_SIDE)) if raw else None
+    await session.commit()
+    media_service.delete_file(settings, "market", old)
+    return photo_url(listing)
+
+
+def photo_url(listing: MarketListing) -> str | None:
+    return f"/media/market/{listing.photo}" if listing.photo else None
+
+
+# ------------------------------------------------------------------ v22.1 lost & found matching
+
+def _words(*texts: str) -> set[str]:
+    out = set()
+    for text in texts:
+        for w in _WORD_RE.findall((text or "").lower().replace("ʻ", "'").replace("‘", "'")):
+            if len(w) >= 4 and w not in _STOP:
+                out.add(w[:6])  # a rough stem: "telefonim" ~ "telefon", "ключи" ~ "ключей"
+    return out
+
+
+async def similar(session: AsyncSession, listing: MarketListing, limit: int = MATCH_LIMIT) -> list[MarketListing]:
+    """Active listings of the opposite kind (lost <-> found) that share words with this one."""
+    if listing.category not in LOST_FOUND:
+        return []
+    other = "found" if listing.category == "lost" else "lost"
+    now = utcnow()
+    rows = (await session.execute(select(MarketListing).where(
+        MarketListing.category == other, MarketListing.status == LISTING_ACTIVE, MarketListing.expires_at > now,
+        MarketListing.user_id != listing.user_id, MarketListing.created_at >= now - timedelta(days=MATCH_DAYS),
+    ).order_by(MarketListing.id.desc()).limit(300))).scalars().all()
+    mine = _words(listing.title, listing.description)
+    if not mine:
+        return []
+    scored = []
+    for r in rows:
+        score = len(mine & _words(r.title, r.description))
+        if score:
+            scored.append((score, r.id, r))
+    scored.sort(key=lambda x: (-x[0], -x[1]))
+    return [r for _, _, r in scored[:limit]]
+
+
+async def similar_cards(session: AsyncSession, viewer: User, listing_id: int) -> list[dict]:
+    listing = await session.get(MarketListing, listing_id)
+    if listing is None or listing.status == LISTING_HIDDEN:
+        raise ServiceError("not_found", 404)
+    return await _cards(session, await similar(session, listing), viewer)
 
 
 async def _cards(session: AsyncSession, rows: list[MarketListing], viewer: User) -> list[dict]:
@@ -138,6 +238,7 @@ async def _cards(session: AsyncSession, rows: list[MarketListing], viewer: User)
             "status": "expired" if r.status == LISTING_ACTIVE and r.expires_at <= now else r.status,
             "created": r.created_at.isoformat(), "expires": r.expires_at.isoformat(),
             "mine": r.user_id == viewer.id,
+            "place": r.place or "", "happened_on": r.happened_on, "photo": photo_url(r),  # v22.1
             # The chat profile only (nickname / avatar), the same card people see in "People".
             "seller": {"id": r.user_id, "nickname": (p.nickname if p is not None else None) or None,
                        "avatar": (p.avatar if p is not None else None)},
@@ -151,6 +252,10 @@ async def browse(session: AsyncSession, viewer: User, category: str = "", q: str
     conds = [MarketListing.status == LISTING_ACTIVE, MarketListing.expires_at > utcnow()]
     if category in LISTING_CATEGORIES:
         conds.append(MarketListing.category == category)
+    elif category == "lf":  # v22.1: the lost & found board (both kinds)
+        conds.append(MarketListing.category.in_(LOST_FOUND))
+    else:  # v22.1: lost & found has its own board; the market shows things to buy / sell / swap
+        conds.append(MarketListing.category.not_in(LOST_FOUND))
     query = clean_text(q or "", 60).strip()
     if len(query) >= 2:
         like = f"%{query.replace('%', '').replace('_', '')}%"
@@ -161,8 +266,13 @@ async def browse(session: AsyncSession, viewer: User, category: str = "", q: str
     return {"items": await _cards(session, rows[:limit], viewer), "next": offset + limit if more else None}
 
 
-async def mine(session: AsyncSession, user: User) -> list[dict]:
-    rows = list((await session.execute(select(MarketListing).where(MarketListing.user_id == user.id)
+async def mine(session: AsyncSession, user: User, lost_found: bool | None = None) -> list[dict]:
+    conds = [MarketListing.user_id == user.id]
+    if lost_found is True:
+        conds.append(MarketListing.category.in_(LOST_FOUND))
+    elif lost_found is False:
+        conds.append(MarketListing.category.not_in(LOST_FOUND))
+    rows = list((await session.execute(select(MarketListing).where(*conds)
                                        .order_by(MarketListing.id.desc()).limit(50))).scalars())
     return await _cards(session, rows, user)
 

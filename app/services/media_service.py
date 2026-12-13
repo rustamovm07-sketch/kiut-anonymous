@@ -35,7 +35,7 @@ STORY_SIDE = 1280
 STORY_HOURS = 24
 CAPTION_MAX = 200
 CHAT_SIDE = 1600
-FOLDERS = ("photos", "stories", "chat")  # v9: chat photos and voice messages (kept 1-5 days)
+FOLDERS = ("photos", "stories", "chat", "market")  # v9: chat photos / voice (1-5 days); v22.1: listing photos
 # file extension -> content type served by /media
 MEDIA_TYPES = {
     ".jpg": "image/jpeg", ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".webm": "audio/webm",
@@ -363,3 +363,8 @@ async def delete_user_media(session: AsyncSession, settings: Settings, user_id: 
 
     for name in await groupchat_service.files_of_user(session, user_id):
         delete_file(settings, "chat", name)
+    from app.database.models import MarketListing  # v22.1: listing photos
+
+    for name in (await session.execute(select(MarketListing.photo).where(
+            MarketListing.user_id == user_id, MarketListing.photo.is_not(None)))).scalars():
+        delete_file(settings, "market", name)

@@ -54,6 +54,13 @@ class PanelCB(CallbackData, prefix="pn"):
     value: str = ""
 
 
+class PlannerCB(CallbackData, prefix="pl"):
+    """v22.1 under a deadline reminder: done (item = task id)."""
+
+    action: str
+    item: int = 0
+
+
 class GroupSettingsCB(CallbackData, prefix="gs"):
     """v8 group admin panel: anon_on | anon_off | lang_uz | lang_ru | lang_en | close."""
 

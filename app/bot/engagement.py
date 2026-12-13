@@ -201,14 +201,25 @@ async def planner_reminders(notifier, sf: async_sessionmaker[AsyncSession]) -> i
         classes = await planner_service.due_class_reminders(session)
         tasks = await planner_service.due_task_reminders(session)
         classes = [(uid, e.subject, e.starts, e.room) for uid, e in classes]
-        tasks = [(uid, t.title, t.subject, t.due_at, stage) for uid, t, stage in tasks]
+        tasks = [(uid, t.id, t.title, t.subject, t.due_at, stage) for uid, t, stage in tasks]
+        digests = await planner_service.due_morning_digests(session)
+        digests = [(uid, [(e.starts, e.ends, e.subject, e.room) for e in items],
+                    [(t.title, t.due_at) for t in todo]) for uid, items, todo in digests]
     for uid, subject, starts, room in classes:
         notifier.user(uid, "notify_class_soon", go="timetable", subject=html.escape(subject), time=starts,
                       room=html.escape(room or "—"))
-    for uid, title, subject, due_at, stage in tasks:
-        notifier.user(uid, "notify_task_day" if stage == 1 else "notify_task_soon", go="deadlines", title=html.escape(title),
+    for uid, task_id, title, subject, due_at, stage in tasks:
+        notifier.user(uid, "notify_task_day" if stage == 1 else "notify_task_soon", task_id=task_id, title=html.escape(title),
                       subject=html.escape(subject or "—"), time=due_at.astimezone(TASHKENT_TZ).strftime("%d.%m %H:%M"))
-    return len(classes) + len(tasks)
+    for uid, items, todo in digests:
+        # v22.1: the morning message - today's classes (+ deadlines within two days)
+        lines = "\n".join(f"🔹 <b>{s}–{e}</b> {html.escape(subj)}" + (f" · {html.escape(room)}" if room else "")
+                          for s, e, subj, room in items)
+        if todo:
+            lines += "\n\n" + "\n".join(f"⏰ {due.astimezone(TASHKENT_TZ).strftime('%d.%m %H:%M')} — {html.escape(title)}"
+                                        for title, due in todo)
+        notifier.user(uid, "notify_morning", go="planner", n=len(items), first=items[0][0], classes=lines)
+    return len(classes) + len(tasks) + len(digests)
 
 
 async def event_reminders(notifier, sf: async_sessionmaker[AsyncSession]) -> int:

@@ -57,12 +57,15 @@ def _minutes(hhmm: str) -> int:
     return int(hhmm[:2]) * 60 + int(hhmm[3:])
 
 
-def parity_of(day: date) -> str:
-    return "odd" if day.isocalendar()[1] % 2 else "even"
+def parity_of(day: date, flip: bool = False) -> str:
+    """Odd / even study week. ISO weeks by default; `flip` (the student's own setting) swaps them,
+    because the university counts weeks from the semester start."""
+    odd = bool(day.isocalendar()[1] % 2) != bool(flip)
+    return "odd" if odd else "even"
 
 
-def happens_on(entry: TimetableEntry, day: date) -> bool:
-    return entry.weekday == day.weekday() and entry.parity in ("all", parity_of(day))
+def happens_on(entry: TimetableEntry, day: date, flip: bool = False) -> bool:
+    return entry.weekday == day.weekday() and entry.parity in ("all", parity_of(day, flip))
 
 
 def _text(value: object, limit: int) -> str:
@@ -109,7 +112,14 @@ async def prefs(session: AsyncSession, user: User) -> PlannerPrefs:
 
 
 def prefs_card(p: PlannerPrefs) -> dict:
-    return {"class_reminder": p.class_reminder, "task_reminders": p.task_reminders, "choices": list(REMINDER_CHOICES)}
+    return {"class_reminder": p.class_reminder, "task_reminders": p.task_reminders,
+            "morning_digest": bool(p.morning_digest), "week_flip": bool(p.week_flip),
+            "shared": bool(p.share_code), "choices": list(REMINDER_CHOICES)}
+
+
+async def _flip_of(session: AsyncSession, user: User) -> bool:
+    row = await session.get(PlannerPrefs, user.id)
+    return bool(row.week_flip) if row is not None else False
 
 
 async def set_prefs(session: AsyncSession, user: User, data: dict) -> PlannerPrefs:
@@ -121,6 +131,14 @@ async def set_prefs(session: AsyncSession, user: User, data: dict) -> PlannerPre
         p.class_reminder = int(value)
     if "task_reminders" in data:
         p.task_reminders = bool(data.get("task_reminders"))
+    if "morning_digest" in data:
+        p.morning_digest = bool(data.get("morning_digest"))
+    if "this_week" in data:
+        # "This week is odd / even" - store whether the ISO parity has to be swapped.
+        week = data.get("this_week")
+        if week not in ("odd", "even"):
+            raise ServiceError("invalid", 400)
+        p.week_flip = parity_of(now_local().date()) != week
     await session.commit()
     return p
 
@@ -171,6 +189,24 @@ async def add_class(session: AsyncSession, user: User, data: dict) -> TimetableE
     session.add(entry)
     await session.commit()
     return entry
+
+
+async def add_classes(session: AsyncSession, user: User, data: dict) -> list[TimetableEntry]:
+    """The same class on several days at once (`weekdays`: [0, 2, 4])."""
+    days = data.get("weekdays")
+    if not isinstance(days, list) or not days or len(days) > 7:
+        raise ServiceError("class_day", 400)
+    days = sorted({d for d in days if isinstance(d, int) and not isinstance(d, bool)})
+    rows = [_class_fields({**data, "weekday": d}) for d in days]  # validates each day (0..6)
+    if not rows:
+        raise ServiceError("class_day", 400)
+    count = await session.scalar(select(func.count(TimetableEntry.id)).where(TimetableEntry.user_id == user.id))
+    if int(count or 0) + len(rows) > MAX_CLASSES:
+        raise ServiceError("class_limit", 429)
+    entries = [TimetableEntry(user_id=user.id, **fields) for fields in rows]
+    session.add_all(entries)
+    await session.commit()
+    return entries
 
 
 async def edit_class(session: AsyncSession, user: User, entry_id: int, data: dict) -> TimetableEntry:
@@ -281,8 +317,9 @@ async def today(session: AsyncSession, user: User, now: datetime | None = None) 
     local = now_local(now)
     day = local.date()
     minute = local.hour * 60 + local.minute
+    flip = await _flip_of(session, user)
     every = await classes(session, user)
-    todays = [e for e in every if happens_on(e, day)]
+    todays = [e for e in every if happens_on(e, day, flip)]
     items = []
     next_marked = False
     for e in todays:
@@ -301,8 +338,18 @@ async def today(session: AsyncSession, user: User, now: datetime | None = None) 
         select(PlannerTask).where(PlannerTask.user_id == user.id, PlannerTask.done.is_(False))
         .order_by(PlannerTask.due_at).limit(3)
     )).scalars()
-    return {"date": day.isoformat(), "weekday": day.weekday(), "parity": parity_of(day), "has_classes": bool(every),
-            "classes": items, "tasks": [task_card(t) for t in open_tasks]}
+    # When today is over (or free): the next day with classes, so the card is never empty.
+    upcoming = None
+    if every and not any(c["state"] in ("now", "next", "later") for c in items):
+        for ahead in range(1, 8):
+            other = day + timedelta(days=ahead)
+            first = next((e for e in every if happens_on(e, other, flip)), None)
+            if first is not None:
+                upcoming = {"in_days": ahead, "weekday": other.weekday(), "date": other.isoformat(),
+                            "count": sum(1 for e in every if happens_on(e, other, flip)), "first": class_card(first)}
+                break
+    return {"date": day.isoformat(), "weekday": day.weekday(), "parity": parity_of(day, flip), "has_classes": bool(every),
+            "classes": items, "upcoming": upcoming, "tasks": [task_card(t) for t in open_tasks]}
 
 
 async def overview(session: AsyncSession, user: User) -> dict:
@@ -318,6 +365,82 @@ async def overview(session: AsyncSession, user: User) -> dict:
     return data
 
 
+# ------------------------------------------------------------------ sharing with classmates
+
+SHARE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O, 1/I: codes are read aloud too
+SHARE_LEN = 8
+_SHARE_RE = re.compile(rf"^[{SHARE_ALPHABET}]{{{SHARE_LEN}}}$")
+
+
+def normalize_code(value: object) -> str:
+    code = re.sub(r"[\s-]", "", str(value or "")).upper()
+    return code if _SHARE_RE.match(code) else ""
+
+
+async def share(session: AsyncSession, user: User, renew: bool = False) -> str:
+    """The owner's share code (created on first use). Only the classes are shared - never who."""
+    import secrets
+
+    if not await session.scalar(select(func.count(TimetableEntry.id)).where(TimetableEntry.user_id == user.id)):
+        raise ServiceError("share_empty", 400)
+    p = await prefs(session, user)
+    if p.share_code and not renew:
+        return p.share_code
+    for _ in range(10):
+        code = "".join(secrets.choice(SHARE_ALPHABET) for _ in range(SHARE_LEN))
+        if not await session.scalar(select(func.count()).select_from(PlannerPrefs).where(PlannerPrefs.share_code == code)):
+            p.share_code = code
+            await session.commit()
+            return code
+    raise ServiceError("invalid", 500)
+
+
+async def stop_sharing(session: AsyncSession, user: User) -> None:
+    p = await prefs(session, user)
+    p.share_code = None
+    await session.commit()
+
+
+async def _shared_owner(session: AsyncSession, code: object) -> int:
+    code = normalize_code(code)
+    owner = await session.scalar(select(PlannerPrefs.user_id).where(PlannerPrefs.share_code == code)) if code else None
+    if owner is None:
+        raise ServiceError("share_not_found", 404)
+    return int(owner)
+
+
+async def shared_preview(session: AsyncSession, code: object) -> dict:
+    owner = await _shared_owner(session, code)
+    rows = (await session.execute(
+        select(TimetableEntry).where(TimetableEntry.user_id == owner)
+        .order_by(TimetableEntry.weekday, TimetableEntry.starts)
+    )).scalars()
+    return {"code": normalize_code(code), "classes": [class_card(e) | {"id": 0} for e in rows]}
+
+
+async def import_shared(session: AsyncSession, user: User, code: object, replace: bool) -> int:
+    """Copy a classmate's timetable into mine (replace mine, or add to it)."""
+    owner = await _shared_owner(session, code)
+    if owner == user.id:
+        raise ServiceError("share_own", 400)
+    source = (await session.execute(select(TimetableEntry).where(TimetableEntry.user_id == owner))).scalars().all()
+    mine = 0 if replace else int(await session.scalar(
+        select(func.count(TimetableEntry.id)).where(TimetableEntry.user_id == user.id)) or 0)
+    if mine + len(source) > MAX_CLASSES:
+        raise ServiceError("class_limit", 429)
+    if replace:
+        await session.execute(delete(TimetableEntry).where(TimetableEntry.user_id == user.id))
+    for e in source:
+        session.add(TimetableEntry(user_id=user.id, weekday=e.weekday, starts=e.starts, ends=e.ends, subject=e.subject,
+                                   kind=e.kind, room=e.room, teacher=e.teacher, parity=e.parity))
+    # same group, same study weeks: take the owner's week setting too
+    owner_prefs = await session.get(PlannerPrefs, owner)
+    if owner_prefs is not None:
+        (await prefs(session, user)).week_flip = owner_prefs.week_flip
+    await session.commit()
+    return len(source)
+
+
 # ------------------------------------------------------------------ reminders (maintenance loop)
 
 async def due_class_reminders(session: AsyncSession, now: datetime | None = None) -> list[tuple[int, TimetableEntry]]:
@@ -328,15 +451,15 @@ async def due_class_reminders(session: AsyncSession, now: datetime | None = None
     today_iso = day.isoformat()
     minute = local.hour * 60 + local.minute
     rows = (await session.execute(
-        select(TimetableEntry, PlannerPrefs.class_reminder)
+        select(TimetableEntry, PlannerPrefs.class_reminder, PlannerPrefs.week_flip)
         .outerjoin(PlannerPrefs, PlannerPrefs.user_id == TimetableEntry.user_id)
         .where(TimetableEntry.weekday == day.weekday(),
                (TimetableEntry.last_reminded.is_(None)) | (TimetableEntry.last_reminded != today_iso))
     )).all()
     due: list[tuple[int, TimetableEntry]] = []
-    for entry, lead in rows:
+    for entry, lead, flip in rows:
         lead = 15 if lead is None else int(lead)
-        if lead <= 0 or not happens_on(entry, day):
+        if lead <= 0 or not happens_on(entry, day, bool(flip)):
             continue
         left = _minutes(entry.starts) - minute
         if 0 < left <= lead:
@@ -368,6 +491,56 @@ async def due_task_reminders(session: AsyncSession, now: datetime | None = None)
     if rows:
         await session.commit()
     return due
+
+
+DIGEST_FROM, DIGEST_UNTIL = 7 * 60, 10 * 60  # Tashkent minutes: send between 07:00 and 10:00
+
+
+async def due_morning_digests(session: AsyncSession, now: datetime | None = None) -> list[tuple[int, list[TimetableEntry], list[PlannerTask]]]:
+    """Once a day, from 07:00: today's classes (+ deadlines within 48 h) for students who have
+    classes today and kept the morning message on. Marked before returning (never twice)."""
+    local = now_local(now)
+    minute = local.hour * 60 + local.minute
+    if not DIGEST_FROM <= minute < DIGEST_UNTIL:
+        return []
+    day = local.date()
+    today_iso = day.isoformat()
+    prefs_rows = (await session.execute(
+        select(PlannerPrefs).where(PlannerPrefs.morning_digest.is_(True),
+                                   (PlannerPrefs.digest_sent.is_(None)) | (PlannerPrefs.digest_sent != today_iso))
+    )).scalars().all()
+    if not prefs_rows:
+        return []
+    by_user = {p.user_id: p for p in prefs_rows}
+    entries = (await session.execute(
+        select(TimetableEntry).where(TimetableEntry.user_id.in_(list(by_user)), TimetableEntry.weekday == day.weekday())
+        .order_by(TimetableEntry.starts)
+    )).scalars().all()
+    todays: dict[int, list[TimetableEntry]] = {}
+    for e in entries:
+        if happens_on(e, day, bool(by_user[e.user_id].week_flip)):
+            todays.setdefault(e.user_id, []).append(e)
+    soon = utcnow() + timedelta(hours=48) if now is None else now + timedelta(hours=48)
+    out = []
+    for uid, items in todays.items():
+        by_user[uid].digest_sent = today_iso
+        tasks_ = (await session.execute(
+            select(PlannerTask).where(PlannerTask.user_id == uid, PlannerTask.done.is_(False),
+                                      PlannerTask.due_at > (now or utcnow()), PlannerTask.due_at <= soon)
+            .order_by(PlannerTask.due_at).limit(3)
+        )).scalars().all()
+        out.append((uid, items, list(tasks_)))
+    if out:
+        await session.commit()
+    return out
+
+
+async def done_by_owner(session: AsyncSession, telegram_user: User, task_id: int) -> PlannerTask | None:
+    """The "Done" button under a deadline reminder (bot). None if it is not theirs any more."""
+    try:
+        return await set_done(session, telegram_user, task_id, True)
+    except ServiceError:
+        return None
 
 
 async def stats(session: AsyncSession) -> dict:

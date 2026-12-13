@@ -152,10 +152,16 @@
       news: () => { K.setTab('campus'); if (K.campus) K.campus.openNews(); },
       events: () => { K.setTab('campus'); if (K.campus) K.campus.openEvents(); },
       voice: () => { K.setTab('campus'); if (K.campus) K.campus.openVoice(); },
+      lost: () => { K.setTab('campus'); if (K.campus) K.campus.openLost(); },  // v22.1 lost & found
+      market: () => { K.setTab('campus'); if (K.campus) K.campus.openMarket(); },
       // v22: the bot's staff panel opens the web admin panel (the server checks the role)
       admin: () => { if (K.state.user && K.state.user.staff && K.adminTools) K.adminTools.openAdmin(); },
     };
     if (go && actions[go]) setTimeout(actions[go], 350);
+    // v22.1: a classmate's timetable link (bot /start tt_CODE -> ?tt=CODE)
+    let tt = null;
+    try { tt = new URLSearchParams(location.search).get('tt'); } catch (_) { tt = null; }
+    if (tt && /^[A-Za-z0-9-]{8,9}$/.test(tt) && K.planner) setTimeout(() => { K.setTab('campus'); K.planner.openImport(tt); }, 350);
   }
 
   K.hooks.main.push(() => { checkAnswers(); routeFromLink(); });

@@ -205,13 +205,34 @@ def build(deps: Deps) -> APIRouter:
         return await market_service.browse(session, user, category, q, offset)
 
     @router.get("/market/mine")
-    async def market_mine(user: User = Depends(deps.member), session: AsyncSession = Depends(deps.session)):
-        return {"items": await market_service.mine(session, user)}
+    async def market_mine(lf: int = -1, user: User = Depends(deps.member), session: AsyncSession = Depends(deps.session)):
+        # v22.1: lf=1 lost & found only, lf=0 the market only, default both
+        return {"items": await market_service.mine(session, user, None if lf < 0 else bool(lf))}
 
     @router.post("/market")
     async def market_create(body: dict, user: User = Depends(deps.member), session: AsyncSession = Depends(deps.session)):
         listing = await market_service.create(session, user, body)
-        return {"id": listing.id}
+        if body.get("photo"):  # v22.1: one photo, sent with the listing
+            try:
+                await market_service.set_photo(session, deps.settings, user, listing.id, body["photo"])
+            except ServiceError:
+                pass  # the listing is saved; the photo can be added again from its page
+        # v22.1 lost & found: tell the authors of matching "lost" / "found" listings (max 5)
+        matches = await market_service.similar(session, listing)
+        if listing.category in market_service.LOST_FOUND:
+            for other in matches:
+                notifier.user(other.user_id, "notify_lf_match_" + listing.category, go="lost",
+                              title=html.escape(listing.title))
+        return {"id": listing.id, "matches": len(matches)}
+
+    @router.get("/market/{listing_id}/similar")
+    async def market_similar(listing_id: int, user: User = Depends(deps.member), session: AsyncSession = Depends(deps.session)):
+        return {"items": await market_service.similar_cards(session, user, listing_id)}
+
+    @router.post("/market/{listing_id}/photo")
+    async def market_photo(listing_id: int, body: dict, user: User = Depends(deps.member),
+                           session: AsyncSession = Depends(deps.session)):
+        return {"photo": await market_service.set_photo(session, deps.settings, user, listing_id, body.get("image") or None)}
 
     @router.post("/market/{listing_id}")
     async def market_edit(listing_id: int, body: dict, user: User = Depends(deps.member),
@@ -227,7 +248,7 @@ def build(deps: Deps) -> APIRouter:
         elif action == "renew":
             await market_service.renew(session, user, listing_id)
         elif action == "delete":
-            await market_service.delete(session, user, listing_id)
+            await market_service.delete(session, user, listing_id, deps.settings)
         elif action == "report":
             return {"ok": True, "hidden": await market_service.report(session, user, listing_id, "other")}
         else:
@@ -316,6 +337,27 @@ def build(deps: Deps) -> APIRouter:
     @router.post("/planner/classes")
     async def planner_class_add(body: dict, user: User = Depends(deps.member), session: AsyncSession = Depends(deps.session)):
         return {"class": planner_service.class_card(await planner_service.add_class(session, user, body))}
+
+    @router.post("/planner/classes/many")  # v22.1: the same class on several days
+    async def planner_class_add_many(body: dict, user: User = Depends(deps.member), session: AsyncSession = Depends(deps.session)):
+        return {"classes": [planner_service.class_card(e) for e in await planner_service.add_classes(session, user, body)]}
+
+    # v22.1: share the timetable with classmates by a code (only the classes, never who shared them)
+    @router.post("/planner/share")
+    async def planner_share(body: dict, user: User = Depends(deps.member), session: AsyncSession = Depends(deps.session)):
+        if body.get("stop"):
+            await planner_service.stop_sharing(session, user)
+            return {"code": None}
+        return {"code": await planner_service.share(session, user, renew=bool(body.get("renew")))}
+
+    @router.get("/planner/shared/{code}")
+    async def planner_shared(code: str, user: User = Depends(deps.member), session: AsyncSession = Depends(deps.session)):
+        return await planner_service.shared_preview(session, code)
+
+    @router.post("/planner/shared/{code}/import")
+    async def planner_import(code: str, body: dict, user: User = Depends(deps.member), session: AsyncSession = Depends(deps.session)):
+        added = await planner_service.import_shared(session, user, code, replace=bool(body.get("replace")))
+        return {"added": added}
 
     @router.post("/planner/classes/clear")
     async def planner_class_clear(user: User = Depends(deps.member), session: AsyncSession = Depends(deps.session)):

@@ -323,25 +323,66 @@
 
   /* -------------------------------------------------------------- market */
 
+  const isLF = (x) => x.category === 'lost' || x.category === 'found';
+  const statusText = (x) => S(isLF(x) && x.status === 'closed' ? 'app_lf_resolved' : 'app_market_status_' + x.status);
+
+  // "Lost on 12.12 · Library" (both optional)
+  function lfMeta(x) {
+    const parts = [];
+    if (x.happened_on) parts.push(x.happened_on.slice(8, 10) + '.' + x.happened_on.slice(5, 7));
+    if (x.place) parts.push(x.place);
+    return parts.join(' · ');
+  }
+
+  function photoBox(src, cls) {
+    const img = el('img', cls);
+    img.src = src;
+    img.alt = '';
+    img.loading = 'lazy';
+    img.addEventListener('click', (e) => { e.stopPropagation(); if (K.openViewer) K.openViewer(src); });
+    return img;
+  }
+
   function listingSheet(x, onChange) {
     K.openSheet(x.title, (body) => {
       const head = el('div', 'cp-card__head');
-      head.append(pill(S('app_market_cat_' + x.category), 'soft'));
+      head.append(pill(S('app_market_cat_' + x.category), isLF(x) ? (x.category === 'lost' ? 'warn' : 'ok') : 'soft'));
       if (x.price != null) head.append(pill(money(x.price), 'ok'));
-      if (x.status !== 'active') head.append(pill(S('app_market_status_' + x.status), 'warn'));
+      if (x.status !== 'active') head.append(pill(statusText(x), 'warn'));
       body.appendChild(head);
+      if (x.photo) body.appendChild(photoBox(x.photo, 'cp-photo'));
+      if (isLF(x) && lfMeta(x)) body.appendChild(el('p', 'cp-lf-meta', '📍 ' + lfMeta(x)));
       if (x.description) body.appendChild(el('p', 'sheet-sub cp-pre', x.description));
       body.appendChild(el('small', 'muted', S('app_market_by', { name: x.seller.nickname || S('app_anonymous') }) + ' · ' + ui.timeAgo(x.created)));
+      if (isLF(x) && x.status === 'active') {
+        // possible matches of the other kind (lost <-> found), found by shared words
+        const sim = el('div', 'cp-similar');
+        body.appendChild(sim);
+        api('/api/market/' + x.id + '/similar').then((r) => {
+          if (!r.items.length) return;
+          sim.appendChild(el('b', 'cp-similar__title', S(x.category === 'lost' ? 'app_lf_similar_found' : 'app_lf_similar_lost', { n: r.items.length })));
+          r.items.forEach((s) => {
+            const b = el('button', 'cp-similar__item');
+            b.type = 'button';
+            if (s.photo) b.appendChild(photoBox(s.photo, 'cp-similar__img'));
+            const t = el('span', null);
+            t.append(el('b', null, s.title), el('small', 'muted', [lfMeta(s), ui.timeAgo(s.created)].filter(Boolean).join(' · ')));
+            b.appendChild(t);
+            b.addEventListener('click', () => { K.closeSheet(); setTimeout(() => listingSheet(s, onChange), 250); });
+            sim.appendChild(b);
+          });
+        }).catch(() => {});
+      }
       if (x.mine) {
-        if (x.status === 'active') body.appendChild(K.actionButton('check', S('app_market_close'), () => act('close')));
+        if (x.status === 'active') body.appendChild(K.actionButton('check', S(isLF(x) ? 'app_lf_close_' + x.category : 'app_market_close'), () => act('close')));
         else if (x.status !== 'hidden') body.appendChild(K.actionButton('refresh', S('app_market_renew'), () => act('renew')));
         if (x.status !== 'hidden') body.appendChild(K.actionButton('edit', S('app_edit'), () => { K.closeSheet(); listingForm(x, onChange); }));
         body.appendChild(K.actionButton('trash', S('app_delete'), () => {
           K.confirmSheet(S('app_delete'), S('app_market_delete_confirm'), S('app_delete'), true, () => act('delete'));
         }, 'action--danger'));
       } else {
-        body.appendChild(el('p', 'fine cp-note', S('app_market_contact_note')));
-        body.appendChild(K.actionButton('chat', S('app_market_contact'), () => {
+        body.appendChild(el('p', 'fine cp-note', S(isLF(x) ? 'app_lf_contact_note_' + x.category : 'app_market_contact_note')));
+        body.appendChild(K.actionButton('chat', S(isLF(x) ? 'app_lf_contact_' + x.category : 'app_market_contact'), () => {
           K.closeSheet();
           if (K.social && K.social.openPerson) K.social.openPerson({ id: x.seller.id, nickname: x.seller.nickname, avatar: x.seller.avatar });
         }));
@@ -362,45 +403,178 @@
   function listingCard(x, onChange) {
     const b = el('button', 'cp-card cp-listing');
     b.type = 'button';
+    if (x.photo) b.classList.add('has-photo');
     const head = el('div', 'cp-card__head');
-    head.append(pill(S('app_market_cat_' + x.category), x.category === 'lost' || x.category === 'found' ? 'warn' : 'soft'));
-    if (x.status !== 'active') head.append(pill(S('app_market_status_' + x.status), 'muted'));
-    b.appendChild(head);
-    b.appendChild(el('b', 'cp-card__title', x.title));
-    if (x.description) b.appendChild(el('p', 'cp-card__text cp-clamp', x.description));
+    head.append(pill(S('app_market_cat_' + x.category), isLF(x) ? (x.category === 'lost' ? 'warn' : 'ok') : 'soft'));
+    if (x.status !== 'active') head.append(pill(statusText(x), 'muted'));
+    const main = el('div', 'cp-listing__main');
+    main.appendChild(head);
+    main.appendChild(el('b', 'cp-card__title', x.title));
+    if (isLF(x) && lfMeta(x)) main.appendChild(el('small', 'cp-lf-meta', '📍 ' + lfMeta(x)));
+    if (x.description) main.appendChild(el('p', 'cp-card__text cp-clamp', x.description));
+    if (x.photo) {
+      const row = el('div', 'cp-listing__row');
+      const img = el('img', 'cp-listing__img');
+      img.src = x.photo;
+      img.alt = '';
+      img.loading = 'lazy';
+      row.append(main, img);
+      b.appendChild(row);
+    } else b.appendChild(main);
     const foot = el('div', 'cp-listing__foot');
-    foot.append(el('b', 'cp-price', x.price != null ? money(x.price) : S('app_market_no_price')),
+    foot.append(isLF(x) ? el('span') : el('b', 'cp-price', x.price != null ? money(x.price) : S('app_market_no_price')),
       el('small', 'muted', (x.seller.nickname || S('app_anonymous')) + ' · ' + ui.timeAgo(x.created)));
     b.appendChild(foot);
     b.addEventListener('click', () => { haptic('light'); listingSheet(x, onChange); });
     return b;
   }
 
-  function listingForm(initial, onSaved) {
-    const v = Object.assign({ category: 'books' }, initial || {});
-    K.openPage(initial ? S('app_edit') : S('app_market_new'), (body) => {
-      body.appendChild(el('p', 'fine cp-note', S('app_market_rules')));
-      body.appendChild(sectionTitle(S('app_market_category')));
-      body.appendChild(chipsFrom(opts().listing_categories, 'app_market_cat_', v.category, (c) => { v.category = c; }));
-      const title = ui.textInput(v.title || '', 100, S('app_market_title_ph'));
-      body.appendChild(ui.field(S('app_market_name'), title));
-      const price = ui.textInput(v.price != null ? v.price : '', 10, S('app_market_price_ph'), 'number');
-      body.appendChild(ui.field(S('app_market_price'), price, S('app_market_price_hint')));
-      const desc = ui.textArea(v.description || '', 1500, S('app_market_desc_ph'), 5);
+  const LF_PLACES = ['main', 'library', 'canteen', 'sport', 'dorm', 'transport', 'yard'];
+
+  // `lostFound`: the lost & found board (only "lost" / "found"); otherwise the market (no lost / found).
+  function listingForm(initial, onSaved, lostFound) {
+    const lfMode = initial ? isLF(initial) : !!lostFound;
+    const cats = (opts().listing_categories || []).filter((c) => (c === 'lost' || c === 'found') === lfMode);
+    const v = Object.assign({ category: lfMode ? (lostFound === 'found' ? 'found' : 'lost') : 'books' }, initial || {});
+    let photo = null;          // new photo (base64) to send
+    let dropPhoto = false;     // remove the current one
+    K.openPage(initial ? S('app_edit') : S(lfMode ? 'app_lf_new' : 'app_market_new'), (body) => {
+      body.appendChild(el('p', 'fine cp-note', S(lfMode ? 'app_lf_rules' : 'app_market_rules')));
+      body.appendChild(sectionTitle(S(lfMode ? 'app_lf_kind' : 'app_market_category')));
+      body.appendChild(lfMode
+        ? ui.segmented([['lost', S('app_lf_i_lost')], ['found', S('app_lf_i_found')]], v.category, (c) => { v.category = c; paintHints(); })
+        : chipsFrom(cats, 'app_market_cat_', v.category, (c) => { v.category = c; }));
+      const title = ui.textInput(v.title || '', 100, S(lfMode ? 'app_lf_title_ph' : 'app_market_title_ph'));
+      const titleField = ui.field(S(lfMode ? 'app_lf_what' : 'app_market_name'), title);
+      body.appendChild(titleField);
+      let price = null;
+      let place = null;
+      let day = null;
+      if (lfMode) {
+        place = ui.textInput(v.place || '', 80, S('app_lf_place_ph'));
+        const placeChips = el('div', 'chips pl-suggest');
+        LF_PLACES.forEach((k) => {
+          const b = el('button', 'chip', S('app_lf_place_' + k));
+          b.type = 'button';
+          b.addEventListener('click', () => { haptic('select'); place.value = S('app_lf_place_' + k); });
+          placeChips.appendChild(b);
+        });
+        body.appendChild(ui.field(S('app_lf_where'), place));
+        body.appendChild(placeChips);
+        day = ui.textInput(v.happened_on || new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10), 10, '', 'date');
+        day.max = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+        body.appendChild(ui.field(S('app_lf_when'), day));
+      } else {
+        price = ui.textInput(v.price != null ? v.price : '', 10, S('app_market_price_ph'), 'number');
+        body.appendChild(ui.field(S('app_market_price'), price, S('app_market_price_hint')));
+      }
+      const desc = ui.textArea(v.description || '', 1500, S(lfMode ? 'app_lf_desc_ph_' + v.category : 'app_market_desc_ph'), 5);
       body.appendChild(desc);
+      function paintHints() {
+        if (!lfMode) return;
+        desc.input.placeholder = S('app_lf_desc_ph_' + v.category);
+        tip.textContent = S('app_lf_tip_' + v.category);
+      }
+
+      // one photo (optional)
+      const photoRow = el('div', 'cp-photo-pick');
+      const preview = el('img', 'cp-photo-pick__img');
+      preview.alt = '';
+      const pickBtn = ui.button(S('app_lf_photo_add'), 'btn--soft btn--sm', () => fileInput.click(), 'image');
+      const dropBtn = ui.button(S('app_delete'), 'btn--soft btn--sm', () => {
+        photo = null; dropPhoto = true; preview.removeAttribute('src'); photoRow.classList.remove('has-photo');
+      }, 'trash');
+      const fileInput = el('input');
+      fileInput.type = 'file';
+      fileInput.accept = 'image/*';
+      fileInput.hidden = true;
+      fileInput.addEventListener('change', async () => {
+        const file = fileInput.files && fileInput.files[0];
+        fileInput.value = '';
+        if (!file) return;
+        try {
+          photo = await K.blobToBase64(await K.compressImage(file));
+          dropPhoto = false;
+          preview.src = 'data:image/jpeg;base64,' + photo;
+          photoRow.classList.add('has-photo');
+        } catch (err) { toast(S(err && err.message === 'too_large' ? 'app_image_too_large' : 'app_image_failed'), 'error'); }
+      });
+      if (v.photo) { preview.src = v.photo; photoRow.classList.add('has-photo'); }
+      const btns = el('div', 'cp-photo-pick__btns');
+      btns.append(pickBtn, dropBtn);
+      photoRow.append(preview, btns, fileInput);
+      body.appendChild(sectionTitle(S('app_lf_photo')));
+      body.appendChild(photoRow);
+      const tip = el('p', 'fine cp-note', lfMode ? S('app_lf_tip_' + v.category) : S('app_lf_photo_note'));
+      body.appendChild(tip);
+
       const save = ui.button(S('app_save'), 'btn--primary btn--block', () => {
         if (title.value.trim().length < 3) { toast(S('app_err_market_title_short'), 'error'); title.focus(); return; }
         ui.busy(save, async () => {
           const p = { category: v.category, title: title.value.trim(), description: desc.input.value.trim(),
-            price: price.value === '' ? null : Math.max(0, parseInt(price.value, 10) || 0) };
-          await api(initial ? '/api/market/' + initial.id : '/api/market', p);
+            price: price && price.value !== '' ? Math.max(0, parseInt(price.value, 10) || 0) : null };
+          if (lfMode) { p.place = place.value.trim(); p.happened_on = day.value || null; }
+          let matches = 0;
+          if (initial) {
+            await api('/api/market/' + initial.id, p);
+            if (photo || dropPhoto) await api('/api/market/' + initial.id + '/photo', { image: photo });
+          } else {
+            if (photo) p.photo = photo;
+            matches = (await api('/api/market', p)).matches || 0;
+          }
           haptic('success');
-          toast(S('app_saved'), 'success');
+          toast(matches ? S('app_lf_matches_found', { n: matches }) : S('app_saved'), 'success');
           K.closePage();
           if (onSaved) onSaved();
         });
       }, 'check');
       body.appendChild(save);
+    });
+  }
+
+  /* ------------------------------------------------- lost & found (v22.1) */
+
+  function openLost() {
+    const f = { view: 'lost', q: '' };
+    K.openPage('🔎 ' + S('app_lf_title'), (body, page) => {
+      const add = el('button', 'icon-btn icon-btn--soft');
+      add.type = 'button';
+      add.setAttribute('aria-label', S('app_lf_new'));
+      add.appendChild(icon('plus'));
+      add.addEventListener('click', () => listingForm(null, () => list.reload(), f.view === 'found' ? 'found' : 'lost'));
+      page.actions.appendChild(add);
+
+      // two big actions: the two things people come here for
+      const quick = el('div', 'cp-lf-quick');
+      [['lost', 'search', 'app_lf_i_lost', 'app_lf_i_lost_sub'], ['found', 'gift', 'app_lf_i_found', 'app_lf_i_found_sub']].forEach(([kind, ic, t, sub]) => {
+        const b = el('button', 'cp-lf-quick__btn cp-lf-quick__btn--' + kind);
+        b.type = 'button';
+        const i = el('span', 'cp-lf-quick__icon');
+        i.appendChild(icon(ic));
+        const txt = el('span', null);
+        txt.append(el('b', null, S(t)), el('small', null, S(sub)));
+        b.append(i, txt);
+        b.addEventListener('click', () => { haptic('light'); listingForm(null, () => list.reload(), kind); });
+        quick.appendChild(b);
+      });
+      body.appendChild(quick);
+
+      body.appendChild(ui.segmented([['lost', S('app_lf_tab_lost')], ['found', S('app_lf_tab_found')], ['mine', S('app_market_mine')]], f.view,
+        (x) => { f.view = x; search.hidden = x === 'mine'; list.reload(); }));
+      const search = ui.textInput('', 60, S('app_lf_search'), 'search');
+      let timer = null;
+      search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { f.q = search.value.trim(); list.reload(); }, 400); });
+      const filters = el('div', 'cp-filters');
+      filters.appendChild(search);
+      body.appendChild(filters);
+      const box = el('div', 'cp-list');
+      body.appendChild(box);
+      const list = pagedList(box, async (offset) => {
+        if (f.view === 'mine') return { items: offset ? [] : (await api('/api/market/mine?lf=1')).items, next: null };
+        return api('/api/market?offset=' + offset + '&category=' + f.view + '&q=' + encodeURIComponent(f.q));
+      }, (x) => listingCard(x, () => list.reload()),
+      () => ui.empty('search', S(f.view === 'found' ? 'app_lf_empty_found' : 'app_lf_empty'), S('app_lf_empty_sub')));
+      body.appendChild(el('p', 'fine cp-note', S('app_lf_safety')));
     });
   }
 
@@ -418,12 +592,18 @@
       const search = ui.textInput('', 60, S('app_market_search'), 'search');
       let timer = null;
       search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { f.q = search.value.trim(); list.reload(); }, 400); });
-      filters.append(search, chipsFrom(opts().listing_categories, 'app_market_cat_', '', (c) => { f.category = c; list.reload(); }, true));
+      filters.append(search, chipsFrom((opts().listing_categories || []).filter((c) => c !== 'lost' && c !== 'found'), 'app_market_cat_', '',
+        (c) => { f.category = c; list.reload(); }, true));
+      const lfLink = el('button', 'cp-lf-link');
+      lfLink.type = 'button';
+      lfLink.append(icon('search'), el('span', null, S('app_lf_title')), icon('chevron'));
+      lfLink.addEventListener('click', () => openLost());
+      filters.appendChild(lfLink);
       body.appendChild(filters);
       const box = el('div', 'cp-list');
       body.appendChild(box);
       const list = pagedList(box, async (offset) => {
-        if (f.view === 'mine') return { items: offset ? [] : (await api('/api/market/mine')).items, next: null };
+        if (f.view === 'mine') return { items: offset ? [] : (await api('/api/market/mine?lf=0')).items, next: null };
         return api('/api/market?offset=' + offset + '&category=' + encodeURIComponent(f.category) + '&q=' + encodeURIComponent(f.q));
       }, (x) => listingCard(x, () => list.reload()),
       () => ui.empty('gift', S('app_market_empty'), S('app_market_empty_sub')));
@@ -610,8 +790,8 @@
   const planner = (fn) => () => K.planner && K.planner[fn]();
   const MODULES = [
     ['planner', 'clock', planner('open')], ['links', 'link', planner('openLinks')],
-    ['voice', 'megaphone', openVoice], ['events', 'calendar', openEvents],
-    ['market', 'gift', openMarket], ['study', 'book', openStudy],
+    ['lost', 'search', () => openLost()], ['voice', 'megaphone', openVoice],
+    ['events', 'calendar', openEvents], ['market', 'gift', openMarket], ['study', 'book', openStudy],
   ];
 
   function paintTab() {
@@ -671,12 +851,12 @@
 
   K.tabs.campus = () => { paintTab(); load(false); };
   K.hooks.lang.push(() => { campus.data = null; if (state.tab === 'campus') load(true); });
-  K.campus = { openVoice, openEvents, openMarket, openStudy, openNews, eventForm, load };
+  K.campus = { openVoice, openEvents, openMarket, openLost, openStudy, openNews, eventForm, load };
 
   document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('[data-campus]').forEach((b) => b.addEventListener('click', () => {
       haptic('light');
-      const go = { voice: openVoice, events: openEvents, market: openMarket, study: openStudy, news: openNews }[b.dataset.campus];
+      const go = { voice: openVoice, events: openEvents, market: openMarket, lost: openLost, study: openStudy, news: openNews }[b.dataset.campus];
       if (go) go();
     }));
   });

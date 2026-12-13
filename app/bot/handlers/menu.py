@@ -17,7 +17,7 @@ from aiogram.types import CallbackQuery, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.keyboards import inline
-from app.bot.keyboards.callbacks import ContactCB, MenuCB, SupportStaffCB
+from app.bot.keyboards.callbacks import ContactCB, MenuCB, PlannerCB, SupportStaffCB
 from app.core import release
 from app.core.config import get_settings
 from app.database.models import TICKET_KINDS, User
@@ -103,6 +103,12 @@ async def today_text(session: AsyncSession, user: User | None, lang: str) -> str
                          f" <i>({t(lang, 'app_pl_kind_' + c['kind'])}{room})</i>")
     else:
         parts.append(t(lang, "bot_today_free" if data["has_classes"] else "bot_today_setup"))
+    up = data.get("upcoming")
+    if up:  # v22.1: today is over / free -> when the next classes are
+        day_name = t(lang, "app_pl_tomorrow") if up["in_days"] == 1 else t(lang, f"app_day_{up['weekday']}")
+        first = up["first"]
+        parts += ["", t(lang, "bot_today_next", day=day_name, n=up["count"], time=first["starts"],
+                        subject=html.escape(first["subject"]))]
     if data["tasks"]:
         parts += ["", t(lang, "bot_today_tasks")]
         from datetime import datetime
@@ -341,6 +347,26 @@ async def on_menu(
 
 
 # ------------------------------------------------------------------ contact the team
+
+@router.callback_query(PlannerCB.filter(F.action == "done"))
+async def on_task_done(callback: CallbackQuery, callback_data: PlannerCB, lang: str, session: AsyncSession,
+                       user: User | None) -> None:
+    """v22.1: "Done" under a deadline reminder (only the owner's own task)."""
+    from app.services import planner_service
+
+    task = await planner_service.done_by_owner(session, user, callback_data.item) if user is not None else None
+    if task is None:
+        await callback.answer(t(lang, "app_err_not_found"), show_alert=True)
+        return
+    await callback.answer(t(lang, "bot_task_done"))
+    if callback.message is not None:
+        try:
+            await callback.message.edit_text(
+                (callback.message.html_text or "") + "\n\n" + t(lang, "bot_task_done_line"),
+                reply_markup=inline.open_app(lang, inline.app_url(_url(), "deadlines")))
+        except Exception:
+            pass
+
 
 @router.callback_query(ContactCB.filter())
 async def on_contact_kind(

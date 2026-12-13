@@ -51,6 +51,42 @@
   }
   const addButton = (label, onClick) => iconButton('plus', label, onClick);
 
+  // Several-choice chips (ui.chips picks one): the days of a new class.
+  function multiChips(options, selected, onChange) {
+    const box = el('div', 'chips pl-multi');
+    const paint = () => box.querySelectorAll('button').forEach((b) => b.classList.toggle('is-active', selected.has(b.dataset.v)));
+    options.forEach(([value, label]) => {
+      const b = el('button', 'chip', label);
+      b.type = 'button';
+      b.dataset.v = value;
+      b.addEventListener('click', () => {
+        haptic('select');
+        if (selected.has(value)) { if (selected.size > 1) selected.delete(value); } else selected.add(value);
+        paint();
+        if (onChange) onChange(selected);
+      });
+      box.appendChild(b);
+    });
+    paint();
+    return box;
+  }
+
+  const minutesOf = (hhmm) => (/^\d{1,2}:\d{2}$/.test(hhmm || '') ? parseInt(hhmm, 10) * 60 + parseInt(hhmm.slice(-2), 10) : null);
+  const hhmmOf = (m) => pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60);
+  const PAIR_MINUTES = 80; // a usual university "pair"; the student can change the end time
+
+  function dueAt(daysAhead, hour, minute) {
+    const d = new Date();
+    d.setDate(d.getDate() + daysAhead);
+    d.setHours(hour, minute, 0, 0);
+    return localInput(d.toISOString());
+  }
+
+  function shareLink(code) {
+    const bot = K.state.config && K.state.config.bot_username;
+    return bot ? 'https://t.me/' + bot.replace(/^@/, '') + '?start=tt_' + code : '';
+  }
+
   async function refresh() {
     planner.data = await api('/api/planner');
     if (K.campus && K.campus.load) K.campus.load(true);
@@ -97,8 +133,21 @@
     else meta.appendChild(document.createTextNode(' '));
     meta.appendChild(el('span', t.done ? '' : 'pl-due pl-due--' + due.cls, due.text));
     main.appendChild(meta);
+    if (t.note) main.appendChild(el('p', 'pl-task__note', t.note.length > 90 ? t.note.slice(0, 89) + '…' : t.note));
     row.append(box, main);
     return row;
+  }
+
+  // "Tomorrow · 08:30 Math (+2)" when today's classes are over or there are none today.
+  function upcomingLine(up) {
+    const line = el('div', 'pl-next');
+    line.appendChild(icon('calendar'));
+    const day = up.in_days === 1 ? S('app_pl_tomorrow') : dayLong(up.weekday);
+    const txt = el('span', null);
+    txt.append(el('b', null, day + ' · ' + up.first.starts), document.createTextNode(' ' + up.first.subject));
+    line.appendChild(txt);
+    if (up.count > 1) line.appendChild(el('small', null, S('app_pl_classes_n', { n: up.count })));
+    return line;
   }
 
   // Shown at the top of the Campus tab (data from /api/campus -> today).
@@ -122,6 +171,7 @@
     } else {
       card.appendChild(el('p', 'pl-today__empty', S(today && !today.has_classes ? 'app_pl_today_setup' : 'app_pl_today_free')));
     }
+    if (today && today.upcoming) card.appendChild(upcomingLine(today.upcoming));
     if (tasks.length) {
       const t = tasks[0];
       const due = dueText(t.due_at);
@@ -149,6 +199,14 @@
       const classes = d.today.classes;
       if (classes.length) classes.forEach((c) => todayBox.appendChild(classRow(c, false)));
       else todayBox.appendChild(el('p', 'pl-today__empty', S(d.classes.length ? 'app_pl_today_free' : 'app_pl_today_setup')));
+      if (d.today.upcoming) todayBox.appendChild(upcomingLine(d.today.upcoming));
+      if (!d.classes.length) {
+        // first visit: two quick ways to fill the timetable
+        const start = el('div', 'pl-start');
+        start.append(ui.button(S('app_pl_add_class'), 'btn--primary btn--sm', () => classForm({}, null), 'plus'),
+          ui.button(S('app_pl_import'), 'btn--soft btn--sm', () => importByCode(), 'download'));
+        todayBox.appendChild(start);
+      }
       body.appendChild(todayBox);
 
       const tools = el('div', 'pl-tools');
@@ -185,7 +243,120 @@
       try { await api('/api/planner/prefs', { task_reminders: on }); prefs.task_reminders = on; }
       catch (err) { sw.checked = !on; ui.showError(err); }
     }));
+    box.appendChild(ui.toggleRow(S('app_pl_morning'), S('app_pl_morning_sub'), prefs.morning_digest, async (on, sw) => {
+      try { await api('/api/planner/prefs', { morning_digest: on }); prefs.morning_digest = on; }
+      catch (err) { sw.checked = !on; ui.showError(err); }
+    }));
     return box;
+  }
+
+  // The university counts study weeks from the semester start: the student says which week it is.
+  function weekSetting(onChange) {
+    const box = el('div', 'pl-card pl-remind');
+    box.appendChild(el('b', null, S('app_pl_week_title')));
+    box.appendChild(el('small', 'muted', S('app_pl_week_sub')));
+    box.appendChild(ui.segmented([['odd', S('app_pl_week_odd')], ['even', S('app_pl_week_even')]], planner.data.today.parity, async (v) => {
+      try {
+        await api('/api/planner/prefs', { this_week: v });
+        await refresh();
+        toast(S('app_saved'), 'success');
+        if (onChange) onChange();
+      } catch (err) { ui.showError(err); }
+    }, 'pl-seg'));
+    return box;
+  }
+
+  /* ------------------------------------------------- share with classmates */
+
+  function openShare() {
+    K.openPage('🤝 ' + S('app_pl_share'), async (body) => {
+      body.appendChild(el('p', 'fine cp-note', S('app_pl_share_sub')));
+      const box = el('div', 'pl-card pl-share');
+      body.appendChild(box);
+      async function paint(renew) {
+        box.textContent = '';
+        box.appendChild(ui.skeleton(1));
+        let code;
+        try { code = (await api('/api/planner/share', { renew: !!renew })).code; }
+        catch (err) { box.textContent = ''; ui.showError(err); return; }
+        box.textContent = '';
+        const link = shareLink(code);
+        box.appendChild(el('small', 'muted', S('app_pl_share_code')));
+        box.appendChild(el('b', 'pl-share__code', code.slice(0, 4) + '-' + code.slice(4)));
+        if (link) {
+          box.appendChild(ui.button(S('app_share_telegram'), 'btn--primary btn--block', () => {
+            ui.openLink('https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent(S('app_pl_share_text')));
+          }, 'share'));
+          box.appendChild(ui.button(S('app_copy'), 'btn--ghost btn--block', () => ui.copyText(link), 'copy'));
+        } else {
+          box.appendChild(ui.button(S('app_copy'), 'btn--ghost btn--block', () => ui.copyText(code), 'copy'));
+        }
+        const actions = el('div', 'pl-row2');
+        actions.append(
+          ui.button(S('app_pl_share_renew'), 'btn--soft btn--sm', () => paint(true), 'refresh'),
+          ui.button(S('app_pl_share_stop'), 'btn--soft btn--sm', async () => {
+            try { await api('/api/planner/share', { stop: true }); toast(S('app_pl_share_stopped'), 'success'); K.closePage(); }
+            catch (err) { ui.showError(err); }
+          }, 'close'));
+        box.appendChild(actions);
+      }
+      paint(false);
+      body.appendChild(el('p', 'fine cp-note', S('app_pl_share_note')));
+    });
+  }
+
+  function importByCode(prefill) {
+    K.openPage('📥 ' + S('app_pl_import'), (body) => {
+      body.appendChild(el('p', 'fine cp-note', S('app_pl_import_sub')));
+      const code = ui.textInput(prefill || '', 9, 'ABCD-2345');
+      code.style.textTransform = 'uppercase';
+      body.appendChild(ui.field(S('app_pl_share_code'), code));
+      const preview = el('div', 'pl-card pl-list');
+      preview.hidden = true;
+      const look = ui.button(S('app_pl_import_look'), 'btn--primary btn--block', () => ui.busy(look, async () => {
+        const clean = code.value.replace(/[\s-]/g, '').toUpperCase();
+        const d = await api('/api/planner/shared/' + encodeURIComponent(clean));
+        showPreview(d);
+      }), 'search');
+      body.append(look, preview);
+
+      function showPreview(d) {
+        look.hidden = true;
+        preview.hidden = false;
+        preview.textContent = '';
+        preview.appendChild(el('div', 'pl-list__head', S('app_pl_import_found', { n: d.classes.length })));
+        for (let i = 0; i < 7; i += 1) {
+          const items = d.classes.filter((c) => c.weekday === i);
+          if (!items.length) continue;
+          preview.appendChild(el('div', 'pl-subhead', dayLong(i)));
+          items.forEach((c) => preview.appendChild(classRow(c, true)));
+        }
+        const mine = planner.data ? planner.data.classes.length : 0;
+        const run = async (replace, btn) => ui.busy(btn, async () => {
+          const r = await api('/api/planner/shared/' + d.code + '/import', { replace });
+          await refresh();
+          haptic('success');
+          toast(S('app_pl_import_done', { n: r.added }), 'success');
+          K.closePage();
+          openTimetable();
+        });
+        const add = ui.button(mine ? S('app_pl_import_replace') : S('app_pl_import_go'), 'btn--primary btn--block', () => {
+          if (!mine) { run(false, add); return; }
+          K.confirmSheet(S('app_pl_import_replace'), S('app_pl_import_replace_sub', { n: mine }), S('app_pl_import_replace'), true, () => run(true, add));
+        }, 'download');
+        preview.appendChild(add);
+        if (mine) {
+          const append = ui.button(S('app_pl_import_append'), 'btn--soft btn--block', () => run(false, append), 'plus');
+          preview.appendChild(append);
+        }
+      }
+      if (prefill) look.click();
+    });
+  }
+
+  async function openImport(code) {
+    try { await ensure(); } catch (_) { /* the import page shows errors itself */ }
+    importByCode(code);
   }
 
   /* --------------------------------------------------------- timetable */
@@ -193,6 +364,10 @@
   function openTimetable() {
     let day = todayIdx();
     K.openPage('📚 ' + S('app_pl_timetable'), async (body, page) => {
+      page.actions.appendChild(iconButton('share', S('app_pl_share'), () => {
+        if (!planner.data || !planner.data.classes.length) { toast(S('app_err_share_empty'), 'error'); return; }
+        openShare();
+      }));
       page.actions.appendChild(addButton(S('app_pl_add_class'), () => classForm({ weekday: day }, paint)));
       const days = el('div', 'pl-days');
       const list = el('div', 'pl-card pl-list');
@@ -222,14 +397,23 @@
           list.appendChild(ui.empty('calendar', S('app_pl_no_classes'), S('app_pl_no_classes_sub'),
             ui.button(S('app_pl_add_class'), 'btn--primary btn--sm', () => classForm({ weekday: day }, paint), 'plus')));
         }
-        items.forEach((c) => {
+        // a free gap of 40+ minutes between two classes ("window")
+        const sorted = items.slice().sort((a, b) => (a.starts < b.starts ? -1 : 1));
+        sorted.forEach((c, idx) => {
+          const prev = sorted[idx - 1];
+          if (prev) {
+            const gap = minutesOf(c.starts) - minutesOf(prev.ends);
+            if (gap >= 40) list.appendChild(el('div', 'pl-gap', S('app_pl_gap', { time: gap >= 60 ? Math.floor(gap / 60) + ':' + pad(gap % 60) : S('app_pl_min', { n: gap }) })));
+          }
           const row = classRow(c, false);
           row.classList.add('is-tappable');
           row.addEventListener('click', () => classForm(c, paint));
           list.appendChild(row);
         });
         foot.textContent = '';
-        foot.appendChild(el('p', 'fine cp-note', S('app_pl_week_now', { week: S('app_pl_week_' + planner.data.today.parity) })));
+        if (planner.data.classes.some((c) => c.parity !== 'all')) foot.appendChild(weekSetting(paint));
+        else foot.appendChild(el('p', 'fine cp-note', S('app_pl_week_now', { week: S('app_pl_week_' + planner.data.today.parity) })));
+        foot.appendChild(ui.button(S('app_pl_import'), 'btn--soft btn--block', () => importByCode(), 'download'));
         foot.appendChild(ui.button(S('app_pl_official_cabinet'), 'btn--ghost btn--block', () => ui.openLink('https://cabinet.kiut.uz/'), 'globe'));
       }
       paint();
@@ -242,13 +426,47 @@
     K.openPage(editing ? S('app_pl_edit_class') : S('app_pl_add_class'), (body, page) => {
       const subject = ui.textInput(v.subject || '', 80, S('app_pl_subject_ph'));
       body.appendChild(ui.field(S('app_pl_subject'), subject));
-      body.appendChild(sectionTitle(S('app_pl_day')));
-      body.appendChild(ui.chips([0, 1, 2, 3, 4, 5, 6].map((i) => [String(i), dayShort(i)]), String(v.weekday), (x) => { v.weekday = parseInt(x, 10); }));
+      const days = new Set([String(v.weekday)]);
+      const dayOptions = [0, 1, 2, 3, 4, 5, 6].map((i) => [String(i), dayShort(i)]);
+      if (editing) {
+        body.appendChild(sectionTitle(S('app_pl_day')));
+        body.appendChild(ui.chips(dayOptions, String(v.weekday), (x) => { v.weekday = parseInt(x, 10); }));
+      } else {
+        // a new class can repeat on several days at once (e.g. Monday and Thursday)
+        body.appendChild(sectionTitle(S('app_pl_days')));
+        body.appendChild(multiChips(dayOptions, days));
+      }
       const times = el('div', 'pl-row2');
       const starts = ui.textInput(v.starts, 5, '08:30', 'time');
       const ends = ui.textInput(v.ends, 5, '09:50', 'time');
+      let endsTouched = !!v.ends;
+      ends.addEventListener('input', () => { endsTouched = true; });
+      starts.addEventListener('change', () => {
+        const m = minutesOf(starts.value);
+        if (m != null && !endsTouched) ends.value = hhmmOf(Math.min(m + PAIR_MINUTES, 23 * 60 + 59));
+      });
       times.append(ui.field(S('app_pl_starts'), starts), ui.field(S('app_pl_ends'), ends));
       body.appendChild(times);
+      // subjects already in the timetable: one tap fills the name
+      const known = Array.from(new Set((planner.data ? planner.data.classes : []).map((c) => c.subject))).slice(0, 8);
+      if (!editing && known.length) {
+        const sug = el('div', 'chips pl-suggest');
+        known.forEach((name) => {
+          const b = el('button', 'chip', name);
+          b.type = 'button';
+          b.addEventListener('click', () => {
+            haptic('select');
+            subject.value = name;
+            const same = planner.data.classes.find((c) => c.subject === name);
+            if (same) {
+              if (!room.value) room.value = same.room || '';
+              if (!teacher.value) teacher.value = same.teacher || '';
+            }
+          });
+          sug.appendChild(b);
+        });
+        body.insertBefore(sug, body.children[1]);
+      }
       body.appendChild(sectionTitle(S('app_pl_kind')));
       body.appendChild(ui.chips((planner.data.options.class_kinds).map((k) => [k, S('app_pl_kind_' + k)]), v.kind, (x) => { v.kind = x; }));
       const room = ui.textInput(v.room || '', 40, S('app_pl_room_ph'));
@@ -263,7 +481,8 @@
         ui.busy(save, async () => {
           const payload = { subject: subject.value.trim(), weekday: v.weekday, starts: starts.value, ends: ends.value, kind: v.kind,
             room: room.value.trim(), teacher: teacher.value.trim(), parity: v.parity };
-          await api(editing ? '/api/planner/classes/' + v.id : '/api/planner/classes', payload);
+          if (editing) await api('/api/planner/classes/' + v.id, payload);
+          else await api('/api/planner/classes/many', Object.assign(payload, { weekdays: Array.from(days).map((x) => parseInt(x, 10)) }));
           await refresh();
           haptic('success');
           toast(S('app_saved'), 'success');
@@ -309,7 +528,22 @@
             ? ui.empty('bell', S('app_pl_no_tasks'), S('app_pl_no_tasks_sub'), ui.button(S('app_pl_add_task'), 'btn--primary btn--sm', () => taskForm(null, paint), 'plus'))
             : ui.empty('check', S('app_pl_no_done'), ''));
         }
+        const groupOf = (t) => {
+          if (view === 'done') return '';
+          const left = (new Date(t.due_at).getTime() - Date.now()) / 3600000;
+          if (left < 0) return 'overdue';
+          if (left < 48) return 'soon';
+          if (left < 24 * 7) return 'week';
+          return 'later';
+        };
+        let current = null;
         items.forEach((t) => {
+          const g = groupOf(t);
+          if (g && g !== current) {
+            current = g;
+            const n = items.filter((x) => groupOf(x) === g).length;
+            list.appendChild(el('div', 'pl-subhead pl-subhead--' + g, S('app_pl_group_' + g) + ' · ' + n));
+          }
           const row = taskRow(t, toggle);
           row.classList.add('is-tappable');
           row.addEventListener('click', () => taskForm(t, paint));
@@ -330,8 +564,29 @@
       body.appendChild(ui.chips((planner.data.options.task_kinds).map((k) => [k, S('app_pl_task_' + k)]), v.kind, (x) => { v.kind = x; }));
       const subject = ui.textInput(v.subject || '', 80, S('app_pl_subject_ph'));
       body.appendChild(ui.field(S('app_pl_subject'), subject));
+      const subjects = Array.from(new Set((planner.data ? planner.data.classes : []).map((c) => c.subject))).slice(0, 10);
+      if (subjects.length) {
+        const sug = el('div', 'chips pl-suggest');
+        subjects.forEach((name) => {
+          const b = el('button', 'chip', name);
+          b.type = 'button';
+          b.addEventListener('click', () => { haptic('select'); subject.value = name; });
+          sug.appendChild(b);
+        });
+        body.appendChild(sug);
+      }
       const due = ui.textInput(localInput(v.due_at), 20, '', 'datetime-local');
       body.appendChild(ui.field(S('app_pl_due'), due, S('app_pl_due_hint')));
+      // quick picks: tonight, tomorrow, in 3 days, in a week (23:59 / 09:00)
+      const quick = el('div', 'chips pl-suggest');
+      [['app_pl_due_tonight', 0, 23, 59], ['app_pl_due_tomorrow', 1, 9, 0], ['app_pl_due_3days', 3, 23, 59], ['app_pl_due_week', 7, 23, 59]]
+        .forEach(([key, days, h, m]) => {
+          const b = el('button', 'chip', S(key));
+          b.type = 'button';
+          b.addEventListener('click', () => { haptic('select'); due.value = dueAt(days, h, m); });
+          quick.appendChild(b);
+        });
+      body.appendChild(quick);
       const note = ui.textArea(v.note || '', 1000, S('app_pl_note_ph'), 3);
       body.appendChild(note);
       const save = ui.button(S('app_save'), 'btn--primary btn--block', () => {
@@ -496,6 +751,6 @@
     });
   }
 
-  K.planner = { open, openTimetable, openTasks, openGpa, openLinks, todayCard, reset() { planner.data = null; } };
+  K.planner = { open, openTimetable, openTasks, openGpa, openLinks, openShare, openImport, todayCard, reset() { planner.data = null; } };
   K.hooks.lang.push(() => { planner.data = null; });
 })();

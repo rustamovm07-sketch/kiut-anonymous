@@ -142,6 +142,10 @@ class MarketListing(Base):
     price: Mapped[int | None] = mapped_column(Integer)  # so'm, information only - no payments in the app
     status: Mapped[str] = mapped_column(String(8), default=LISTING_ACTIVE)
     reports: Mapped[int] = mapped_column(Integer, default=0)
+    # v22.1 lost & found: where and when (both optional) and one photo (media/market/<name>.jpg)
+    place: Mapped[str] = mapped_column(String(80), default="", server_default="")
+    happened_on: Mapped[str | None] = mapped_column(String(10))  # YYYY-MM-DD
+    photo: Mapped[str | None] = mapped_column(String(64))
     expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
