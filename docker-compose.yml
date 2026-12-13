@@ -1,0 +1,48 @@
+# Production-like stack: bot + PostgreSQL + Redis.
+# Usage: copy .env.example to .env, set BOT_TOKEN and POSTGRES_PASSWORD, then
+#   docker compose up -d --build
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: kiut
+      POSTGRES_USER: kiut
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kiut -d kiut"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+
+  bot:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://kiut:${POSTGRES_PASSWORD}@postgres:5432/kiut
+      REDIS_URL: redis://redis:6379/0
+      WEB_HOST: 0.0.0.0
+      WEBAPP_DEV_MODE: "false"
+    # Put an HTTPS reverse proxy (Caddy/nginx) or a Cloudflare tunnel in front of this port.
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    volumes:
+      - ./logs:/app/logs
+
+volumes:
+  pgdata:
+  redisdata:

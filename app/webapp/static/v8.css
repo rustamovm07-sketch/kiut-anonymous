@@ -1,0 +1,101 @@
+/* KIUT Anonymous v8 — streaks 🔥, invite milestones, admin growth. */
+
+/* ---------------------------------------------------------------- streak chip */
+.streak-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: #FDBA74;
+  background: linear-gradient(135deg, rgba(249, 115, 22, .22), rgba(239, 68, 68, .16));
+  box-shadow: inset 0 0 0 1px rgba(251, 146, 60, .35);
+  white-space: nowrap;
+}
+.streak-chip[hidden] { display: none !important; }
+.streak-chip.is-done { color: #FED7AA; box-shadow: inset 0 0 0 1px rgba(251, 146, 60, .55), 0 0 14px rgba(249, 115, 22, .25); }
+.streak-chip.is-risk { color: #FCD34D; animation: streak-pulse 1.6s ease-in-out infinite; }
+.streak-chip--head {
+  margin-right: 4px;
+  padding: 5px 10px;
+  font-size: 13.5px;
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+.streak-chip--head:active { transform: scale(.94); }
+
+@keyframes streak-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .55; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .streak-chip.is-risk { animation: none; }
+}
+
+/* ---------------------------------------------------------------- invite milestones */
+.milestones { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+.milestones__head { display: flex; flex-direction: column; gap: 2px; }
+.milestones__head b { font-size: 15.5px; }
+.milestones__bar {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .08);
+  overflow: hidden;
+}
+.milestones__bar i {
+  display: block;
+  height: 100%;
+  min-width: 6px;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--primary, #8B5CF6), #F472B6);
+  transition: width .5s ease;
+}
+.milestones__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.milestone {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .04);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06);
+  min-width: 0;
+}
+.milestone__dot {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: var(--muted, #9CA3AF);
+  background: rgba(255, 255, 255, .06);
+}
+.milestone__dot svg { width: 16px; height: 16px; }
+.milestone__text { display: flex; flex-direction: column; min-width: 0; }
+.milestone__text b { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.milestone__text small { font-size: 12px; color: var(--muted, #9CA3AF); }
+.milestone.is-done .milestone__dot { color: #fff; background: linear-gradient(135deg, #10B981, #059669); }
+.milestone.is-next { box-shadow: inset 0 0 0 1px rgba(139, 92, 246, .55); background: rgba(139, 92, 246, .08); }
+.milestone.is-next .milestone__dot { color: #fff; background: linear-gradient(135deg, var(--primary, #8B5CF6), #EC4899); }
+
+/* ---------------------------------------------------------------- admin: growth */
+.adm-channel { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.adm-channel__text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.adm-channel__actions { display: flex; gap: 8px; }
+.kv--card.is-muted { opacity: .55; }

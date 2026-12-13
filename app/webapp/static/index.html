@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="uz" data-design="minimal">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#09090F">
+  <title>KIUT Anonymous</title>
+  <link rel="stylesheet" href="/static/styles.css?v=23">
+  <link rel="stylesheet" href="/static/features.css?v=23">
+  <link rel="stylesheet" href="/static/glass.css?v=23">
+<link rel="stylesheet" href="/static/settings.css?v=23">
+  <link rel="stylesheet" href="/static/social.css?v=23">
+  <link rel="stylesheet" href="/static/luxe.css?v=23">
+  <link rel="stylesheet" href="/static/v6.css?v=23">
+  <link rel="stylesheet" href="/static/v7.css?v=23">
+  <link rel="stylesheet" href="/static/v8.css?v=23">
+  <link rel="stylesheet" href="/static/v9.css?v=23">
+  <link rel="stylesheet" href="/static/v10.css?v=23">
+  <link rel="stylesheet" href="/static/v105.css?v=23">
+  <link rel="stylesheet" href="/static/v17.css?v=23">
+  <link rel="stylesheet" href="/static/v20.css?v=23">
+  <link rel="stylesheet" href="/static/campus.css?v=23">
+  <script src="https://telegram.org/js/telegram-web-app.js?59"></script>
+  <script src="/static/app.js?v=23" defer></script>
+  <script src="/static/pages.js?v=23" defer></script>
+  <script src="/static/feed.js?v=23" defer></script>
+  <script src="/static/me.js?v=23" defer></script>
+  <script src="/static/admin.js?v=23" defer></script>
+  <script src="/static/home.js?v=23" defer></script>
+  <script src="/static/settings.js?v=23" defer></script>
+  <script src="/static/social.js?v=23" defer></script>
+  <script src="/static/luxe.js?v=23" defer></script>
+  <script src="/static/glass.js?v=23" defer></script>
+  <script src="/static/v6.js?v=23" defer></script>
+  <script src="/static/support.js?v=23" defer></script>
+  <script src="/static/about.js?v=23" defer></script>
+  <script src="/static/v9.js?v=23" defer></script>
+  <script src="/static/games.js?v=23" defer></script>
+  <script src="/static/v10.js?v=23" defer></script>
+  <script src="/static/v105.js?v=23" defer></script>
+  <script src="/static/groups.js?v=23" defer></script>
+  <script src="/static/shop.js?v=23" defer></script>
+  <script src="/static/v17.js?v=23" defer></script>
+  <script src="/static/v20.js?v=23" defer></script>
+  <script src="/static/campus.js?v=23" defer></script>
+  <script src="/static/campus_admin.js?v=23" defer></script>
+  <script src="/static/nickname_gate.js?v=23" defer></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="sprite" aria-hidden="true">
+    <symbol id="i-logo" viewBox="0 0 32 32"><path fill="currentColor" d="M16 3c-6.6 0-12 4.7-12 10.6 0 3.3 1.7 6.3 4.4 8.2L7.3 28l6.1-3.4c.8.1 1.7.2 2.6.2 6.6 0 12-4.7 12-10.6S22.6 3 16 3Z" opacity=".25"/><path fill="currentColor" d="M10.2 12.6c1.7-1.3 3.7-1.3 5.4 0-1.7 1.3-3.7 1.3-5.4 0Zm6.2 0c1.7-1.3 3.7-1.3 5.4 0-1.7 1.3-3.7 1.3-5.4 0ZM9 11.2c0-.9.7-1.7 1.7-1.7h10.6c.9 0 1.7.8 1.7 1.7v1.1c0 3.2-2.6 5.8-5.8 5.8h-2.4C11.6 18.1 9 15.5 9 12.3v-1.1Zm2.2.4v.7c0 2 1.6 3.6 3.6 3.6h2.4c2 0 3.6-1.6 3.6-3.6v-.7c-1.4-.9-2.8-.9-4.2.1l-.6.4-.6-.4c-1.4-1-2.8-1-4.2-.1Z"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M3.5 10.2 12 3.5l8.5 6.7V19a1.5 1.5 0 0 1-1.5 1.5h-4.2v-5.8H9.2v5.8H5A1.5 1.5 0 0 1 3.5 19v-8.8Z"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M20.5 11.6c0 4.3-3.8 7.7-8.5 7.7-1 0-2-.2-2.9-.5L4 20.3l1.4-3.9a7.3 7.3 0 0 1-1.9-4.8c0-4.3 3.8-7.8 8.5-7.8s8.5 3.5 8.5 7.8Z"/><path stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M8.5 11.7h.01M12 11.7h.01M15.5 11.7h.01"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.2" r="3.9" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M4.5 20c1.2-3.4 4-5.2 7.5-5.2s6.3 1.8 7.5 5.2"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M2.8 19.5c.9-3 3.3-4.7 6.2-4.7s5.3 1.7 6.2 4.7M15.5 5.3a3.4 3.4 0 0 1 0 6.4M17.8 14.9c1.8.6 3 2.2 3.4 4.6"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path fill="currentColor" d="M3.4 11.1 19.6 3.7c1-.5 2 .5 1.6 1.5l-7.3 16.3c-.5 1-1.9.9-2.2-.1l-1.6-5.7a1 1 0 0 0-.6-.6l-5.9-1.8c-1-.3-1.1-1.7-.2-2.2Z"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10" r="1.8" fill="currentColor"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="m4 17.5 4.6-4.4a1.5 1.5 0 0 1 2 0l2.4 2.2 2.2-1.9a1.5 1.5 0 0 1 2 .1l3.3 3.3"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="18.5" r="1.8" fill="currentColor"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="18.5" cy="12" r="1.7" fill="currentColor"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M12 3.2 5 5.8v5.6c0 4.5 3 8 7 9.4 4-1.4 7-4.9 7-9.4V5.8l-7-2.6Z"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="m9 12 2.2 2.2L15.3 10"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M13.5 2.8 5 13.5h6.2l-1 7.7 8.6-10.8h-6.3l1-7.6Z"/></symbol>
+    <symbol id="i-mask" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M3.5 8.2c0-1 .8-1.8 1.8-1.8h13.4c1 0 1.8.8 1.8 1.8v1.6c0 4.2-3.4 7.7-7.6 7.7h-1.8c-4.2 0-7.6-3.5-7.6-7.7V8.2Z"/><path fill="currentColor" d="M7 10.6c1.4-1.1 3-1.1 4.3 0-1.3 1.1-2.9 1.1-4.3 0Zm5.7 0c1.4-1.1 3-1.1 4.3 0-1.3 1.1-2.9 1.1-4.3 0Z"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M5 21V4.5m0 0c3.5-2 6.5 1.8 10 0 1.4-.7 2.6-.9 4-.6V14c-1.4-.3-2.6-.1-4 .6-3.5 1.8-6.5-2-10 0"/></symbol>
+    <symbol id="i-block" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="m6 6 12 12"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 12h13m-4.5-5L17.5 12l-5 5M20 5v14"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="5.5" y="5.5" width="13" height="13" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="m6.5 6.5 11 11m0-11-11 11"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.2 4.2L19 7"/></symbol>
+    <symbol id="i-check2" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m2.5 12.5 4.2 4.2L16.5 7m-4.2 9.7L22 7"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M12 8v4.3l2.8 1.7"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M15.5 5.6A2.5 2.5 0 0 0 13 4.5H7A2.5 2.5 0 0 0 4.5 7v6a2.5 2.5 0 0 0 1.1 2.1"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" d="M3.5 12h17M12 3.5c2.3 2.4 3.4 5.2 3.4 8.5s-1.1 6.1-3.4 8.5c-2.3-2.4-3.4-5.2-3.4-8.5S9.7 5.9 12 3.5Z"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M4.5 5.5c0-1.1.9-2 2-2H19v15H6.5a2 2 0 0 0-2 2v-15Zm0 15a2 2 0 0 1 2-2H19v3H6.5a2 2 0 0 1-2-2Z"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></symbol>
+    <symbol id="i-reply" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M9.5 6.5 4 12l5.5 5.5M4.5 12h9a6.5 6.5 0 0 1 6.5 6.5v.5"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4.2h-4.2"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4.5 7h15m-10-3h5m-8 3 .8 11.2A2 2 0 0 0 9.3 20h5.4a2 2 0 0 0 2-1.8L17.5 7"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="m9.5 6 6 6-6 6"/></symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.5c.5 4.6 2.9 7 7.5 7.5-4.6.5-7 2.9-7.5 7.5-.5-4.6-2.9-7-7.5-7.5 4.6-.5 7-2.9 7.5-7.5Zm6.5 11c.2 2.1 1.3 3.2 3.4 3.4-2.1.2-3.2 1.3-3.4 3.4-.2-2.1-1.3-3.2-3.4-3.4 2.1-.2 3.2-1.3 3.4-3.4Z"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M12 20s-7.5-4.4-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.6 12 20 12 20Z"/></symbol>
+    <symbol id="i-heart-fill" viewBox="0 0 24 24"><path fill="currentColor" d="M12 20.6s-8.2-4.7-8.2-11A4.9 4.9 0 0 1 12 6.2a4.9 4.9 0 0 1 8.2 3.4c0 6.3-8.2 11-8.2 11Z"/></symbol>
+    <symbol id="i-comment" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M20 11.5c0 4-3.6 7-8 7-1 0-1.9-.1-2.8-.4L4.5 20l1.2-3.5A6.7 6.7 0 0 1 4 11.5c0-4 3.6-7 8-7s8 3 8 7Z"/></symbol>
+    <symbol id="i-poll" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M6 19.5V13m6 6.5V5m6 14.5V9.5"/></symbol>
+    <symbol id="i-feather" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M19.5 4.5c-6.5 0-11 3.8-12.2 10.5L5 20m2.3-5h7.2c2.9-2 4.7-5.6 5-10.5M9 11h6.5"/></symbol>
+    <symbol id="i-question" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M9.6 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1.1.9-1.1 1.6v.6M12 16.8h.01"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="m14.5 6-6 6 6 6"/></symbol>
+    <symbol id="i-crown" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M4 17.5 3 7.5l5 4 4-6.5 4 6.5 5-4-1 10h-16Zm0 2.5h16"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2.1" stroke-linecap="round" d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-gift" viewBox="0 0 24 24"><rect x="3.5" y="8.5" width="17" height="4.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M5 13v6a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6M12 8.5v12M12 8.5C10.5 5 7 4.5 7 6.6c0 1.6 2.6 1.9 5 1.9Zm0 0c1.5-3.5 5-4 5-1.9 0 1.6-2.6 1.9-5 1.9Z"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M12 21c-3.9 0-6.5-2.7-6.5-6.2 0-3.9 3.3-5.6 3.8-9.8 2.8 1.6 4.3 4 4.4 6.7 1-.7 1.6-1.9 1.7-3.2 1.9 1.6 3.1 3.9 3.1 6.4 0 3.5-2.6 6.1-6.5 6.1Z"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path fill="currentColor" d="m12 3.2 2.6 5.5 6 .7-4.4 4.1 1.2 6-5.4-3-5.4 3 1.2-6-4.4-4.1 6-.7L12 3.2Z"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M12 11v5.5"/><circle cx="12" cy="7.8" r="1.2" fill="currentColor"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.8" y="5.2" width="16.4" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M3.8 10h16.4M8.2 3v4M15.8 3v4"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 2h-15l1.5-2ZM10 20.5a2 2 0 0 0 4 0"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.6 7.6 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4 1 2-3.4-2-1.6Z"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M4 7h10m4 0h2M4 17h4m4 0h8"/><circle cx="16" cy="7" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="10" cy="17" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M3.5 3.5l17 17M10 6.2A9.6 9.6 0 0 1 12 6c5 0 8.5 4.5 9 6-.3.8-1.3 2.4-2.9 3.8M6.4 7.7C4.4 9 3.3 11 3 12c.5 1.5 4 6 9 6 1.4 0 2.7-.4 3.8-.9M9.9 10a3 3 0 0 0 4.1 4.1"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" d="M3 12c.5-1.5 4-6 9-6s8.5 4.5 9 6c-.5 1.5-4 6-9 6s-8.5-4.5-9-6Z"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="m14.5 5.5 4 4M4.5 19.5l1-4.5L16 4.5a1.4 1.4 0 0 1 2 0l1.5 1.5a1.4 1.4 0 0 1 0 2L9 18.5l-4.5 1Z"/></symbol>
+    <symbol id="i-megaphone" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M4 10v4a1.5 1.5 0 0 0 1.5 1.5H7l9 4.5V4L7 8.5H5.5A1.5 1.5 0 0 0 4 10Zm3 5.5 1.5 4.5M19 9.5a3 3 0 0 1 0 5"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 4.5v15h16M8 15l3.5-4 3 2.5L19.5 8"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M4 13.5 6.5 5h11l2.5 8.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19v-5.5Zm0 0h4.5l1 2h5l1-2H20"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="m16 16 4.5 4.5"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 15V3.5m0 0L8 7.5m4-4 4 4M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5.3v13.4c0 .8.9 1.3 1.6.9l10.4-6.7c.6-.4.6-1.3 0-1.7L9.6 4.4C8.9 4 8 4.5 8 5.3Z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="5" width="4" height="14" rx="1.3" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1.3" fill="currentColor"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M4 8.5A2 2 0 0 1 6 6.5h2l1.4-2h5.2l1.4 2h2a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8.5Z"/><circle cx="12" cy="13" r="3.6" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M9 3.5h6M10 3.5v5.2L6.8 12.6h10.4L14 8.7V3.5M12 12.6v7.9"/></symbol>
+  </svg>
+
+  <div class="ambient" aria-hidden="true"><i></i><i></i><i></i></div>
+
+  <div id="app">
+    <!-- Loading -->
+    <section class="screen screen--center is-active" id="screen-loading">
+      <div class="brandmark brandmark--pulse"><svg><use href="#i-logo"/></svg></div>
+      <div class="spinner"></div>
+    </section>
+
+    <!-- Fatal error / open in Telegram -->
+    <section class="screen screen--center" id="screen-error">
+      <div class="brandmark"><svg><use href="#i-logo"/></svg></div>
+      <h1 class="title">KIUT Anonymous</h1>
+      <p class="muted center" id="error-text">Open the app inside Telegram.</p>
+      <button class="btn btn--ghost" id="error-retry" type="button">Retry</button>
+    </section>
+
+    <!-- Terms -->
+    <section class="screen" id="screen-terms">
+      <div class="onboard onboard--terms">
+        <div class="step-head">
+          <div class="icon-tile"><svg><use href="#i-shield"/></svg></div>
+          <h1 class="title" data-i18n="app_terms_title"></h1>
+        </div>
+        <div class="scroll-card">
+          <div class="rich" data-rich="terms"></div>
+          <details class="disclosure">
+            <summary><span data-i18n="app_rules"></span><svg><use href="#i-chevron"/></svg></summary>
+            <div class="rich" data-rich="rules"></div>
+          </details>
+          <details class="disclosure">
+            <summary><span data-i18n="app_privacy"></span><svg><use href="#i-chevron"/></svg></summary>
+            <div class="rich" data-rich="privacy"></div>
+          </details>
+        </div>
+        <div class="sticky-actions">
+          <button class="btn btn--primary btn--block" id="accept-terms" type="button" data-i18n="app_accept"></button>
+          <button class="btn btn--ghost btn--block" id="terms-language" type="button"><svg><use href="#i-globe"/></svg><span>Oʻzbekcha · Русский · English</span></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Banned -->
+    <section class="screen screen--center" id="screen-banned">
+      <div class="icon-tile icon-tile--danger icon-tile--xl"><svg><use href="#i-block"/></svg></div>
+      <h1 class="title" data-i18n="app_banned_title"></h1>
+      <p class="muted center" id="banned-text"></p>
+    </section>
+
+    <!-- Main shell -->
+    <section class="screen screen--shell" id="screen-main">
+      <div class="conn-banner" id="conn-banner"><span class="dot-spin"></span><span data-i18n="app_reconnecting"></span></div>
+
+      <!-- HOME -->
+      <div class="tab is-active" id="tab-home">
+        <header class="topbar">
+          <div class="topbar__brand">
+            <div class="brandmark brandmark--sm"><svg><use href="#i-logo"/></svg></div>
+            <span>KIUT <b class="grad-text">Anonymous</b></span>
+          </div>
+          <div class="pill pill--live"><i class="live-dot"></i><b id="online-count">0</b>&nbsp;<span data-i18n="app_online"></span></div>
+        </header>
+
+        <div class="greet">
+          <h1 class="greet__title" id="home-greeting"></h1>
+          <p class="greet__sub" id="home-greeting-sub" data-i18n="app_greet_sub"></p>
+        </div>
+        <div class="stories-slot" id="home-stories"></div>
+        <button class="v6-banner" id="home-chats" type="button" hidden></button>
+
+        <div class="hero">
+          <div class="orb" aria-hidden="true"><i></i><i></i><i></i><span class="orb__core"><svg><use href="#i-mask"/></svg></span></div>
+          <p class="hero__tagline" data-i18n="app_tagline"></p>
+          <button class="cta" id="home-start" type="button">
+            <span class="cta__shine"></span>
+            <span class="cta__icon"><svg><use href="#i-chat"/></svg></span>
+            <span class="cta__text">
+              <b data-i18n="app_start_chat"></b>
+              <small data-i18n="app_start_chat_sub"></small>
+            </span>
+            <svg class="cta__arrow"><use href="#i-chevron"/></svg>
+          </button>
+          <p class="note"><svg><use href="#i-lock"/></svg><span data-i18n="app_anon_note"></span></p>
+        </div>
+
+        <button class="daily" id="home-daily" type="button">
+          <span class="daily__icon"><svg><use href="#i-gift"/></svg></span>
+          <span class="daily__text"><b data-i18n="app_daily_title"></b><small id="home-daily-sub"></small></span>
+          <span class="daily__action" id="home-daily-action"></span>
+        </button>
+
+        <div class="announce" id="home-announce" hidden>
+          <span class="announce__icon"><svg><use href="#i-megaphone"/></svg></span>
+          <p class="announce__text" id="home-announce-text"></p>
+          <button class="icon-btn announce__close" id="home-announce-close" type="button" aria-label="Close"><svg><use href="#i-close"/></svg></button>
+        </div>
+
+        <div class="pulse" id="home-pulse" aria-live="polite">
+          <div class="pulse__item"><b id="pulse-online">0</b><small data-i18n="app_pulse_online"></small></div>
+          <div class="pulse__item"><b id="pulse-chats">0</b><small data-i18n="app_pulse_chats"></small></div>
+          <div class="pulse__item"><b id="pulse-posts">0</b><small data-i18n="app_pulse_posts"></small></div>
+        </div>
+
+        <div class="section-title section-title--row" id="trending-title" hidden>
+          <span data-i18n="app_trending"></span>
+          <button class="link-btn" type="button" id="trending-all" data-i18n="app_see_all"></button>
+        </div>
+        <div class="trend-rail" id="home-trending" hidden></div>
+
+        <div class="section-title"><span data-i18n="app_explore"></span></div>
+        <div class="tiles">
+          <button class="tile tile--confession" type="button" data-go="feed:confession"><span class="tile__icon"><svg><use href="#i-feather"/></svg></span><b data-i18n="kind_confession"></b><small data-i18n="app_tile_confession"></small></button>
+          <button class="tile tile--dating" type="button" data-go="campus"><span class="tile__icon"><svg><use href="#i-calendar"/></svg></span><b data-i18n="app_nav_campus"></b><small data-i18n="app_tile_campus"></small></button>
+          <button class="tile tile--community" type="button" data-go="feed:community"><span class="tile__icon"><svg><use href="#i-users"/></svg></span><b data-i18n="kind_community"></b><small data-i18n="app_tile_community"></small></button>
+          <button class="tile tile--polls" type="button" data-go="feed:poll"><span class="tile__icon"><svg><use href="#i-poll"/></svg></span><b data-i18n="kind_poll"></b><small data-i18n="app_tile_polls"></small></button>
+        </div>
+
+        <div class="features">
+          <div class="feature"><div class="feature__icon"><svg><use href="#i-mask"/></svg></div><b data-i18n="app_feature_private"></b><small data-i18n="app_feature_private_sub"></small></div>
+          <div class="feature"><div class="feature__icon"><svg><use href="#i-shield"/></svg></div><b data-i18n="app_feature_safe"></b><small data-i18n="app_feature_safe_sub"></small></div>
+          <div class="feature"><div class="feature__icon"><svg><use href="#i-bolt"/></svg></div><b data-i18n="app_feature_fast"></b><small data-i18n="app_feature_fast_sub"></small></div>
+        </div>
+      </div>
+
+      <!-- FEED -->
+      <div class="tab" id="tab-feed">
+        <header class="tab-head">
+          <h1 class="tab-head__title" data-i18n="app_nav_feed"></h1>
+          <div class="tab-head__actions">
+            <div class="sort-toggle" id="feed-sort" role="group">
+              <button type="button" class="is-active" data-sort="new" data-i18n="app_sort_new"></button>
+              <button type="button" data-sort="top" data-i18n="app_sort_top"></button>
+            </div>
+            <button class="icon-btn icon-btn--soft" id="feed-mine" type="button" aria-label="My posts"><svg><use href="#i-list"/></svg></button>
+          </div>
+        </header>
+        <div class="segmented" id="feed-kinds">
+          <button type="button" data-kind="confession" data-i18n="kind_confession"></button>
+          <button type="button" data-kind="community" data-i18n="kind_community"></button>
+          <button type="button" data-kind="question" data-i18n="kind_question"></button>
+          <button type="button" data-kind="poll" data-i18n="kind_poll"></button>
+        </div>
+        <div class="chips" id="feed-sections"></div>
+        <div class="feed" id="feed-list"></div>
+        <div class="feed-sentinel" id="feed-sentinel"></div>
+        <button class="fab" id="feed-compose" type="button" aria-label="New"><svg><use href="#i-plus"/></svg></button>
+      </div>
+
+      <!-- CHAT -->
+      <div class="tab tab--chat" id="tab-chat">
+        <!-- idle -->
+        <div class="chat-state chat-lobby" id="chat-idle">
+          <header class="tab-head">
+            <h1 class="tab-head__title" data-i18n="app_nav_chat"></h1>
+            <div class="tab-head__actions">
+              <button class="icon-btn icon-btn--soft" id="lobby-people" type="button" aria-label="People"><svg><use href="#i-users"/></svg></button>
+              <button class="icon-btn icon-btn--soft" id="lobby-profile" type="button" aria-label="Profile"><svg><use href="#i-edit"/></svg></button>
+            </div>
+          </header>
+          <div class="stories-slot" id="lobby-stories"></div>
+          <button class="search-strip" id="search-strip" type="button" hidden>
+            <span class="search-strip__radar"><i></i><svg><use href="#i-search"/></svg></span>
+            <span class="search-strip__text"><b data-i18n="app_search_strip_title"></b><small data-i18n="app_search_strip_sub"></small></span>
+            <span class="icon-btn icon-btn--soft" id="search-strip-cancel" role="button" aria-label="Cancel"><svg><use href="#i-close"/></svg></span>
+          </button>
+          <section class="chat-list-wrap" id="chat-list-wrap" hidden>
+            <div class="rail-head"><b data-i18n="app_my_chats"></b><small class="chat-list-count" id="chat-list-count"></small></div>
+            <div class="chat-list" id="chat-list"></div>
+          </section>
+          <section class="search-card">
+            <div class="search-card__glow" aria-hidden="true"></div>
+            <div class="search-card__top">
+              <div class="me-avatar" id="lobby-avatar"></div>
+              <div class="search-card__meta">
+                <b data-i18n="app_no_chat_title"></b>
+                <small data-i18n="app_no_chat_sub"></small>
+              </div>
+            </div>
+            <div class="search-card__stats">
+              <span class="pill-stat"><i class="dot-live"></i><b id="lobby-online">0</b><small data-i18n="app_online_now"></small></span>
+              <span class="pill-stat"><svg><use href="#i-search"/></svg><b id="lobby-searching">0</b><small data-i18n="app_searching_now"></small></span>
+            </div>
+            <div class="filter-row" id="filter-row"></div>
+            <button class="btn btn--primary btn--block btn--xl" id="idle-start" type="button"><svg><use href="#i-sparkle"/></svg><span data-i18n="app_start_chat"></span></button>
+            <p class="search-card__limit" id="lobby-limit"></p>
+          </section>
+          <button class="profile-nudge" id="profile-nudge" type="button" hidden>
+            <span class="profile-nudge__ring" id="profile-nudge-ring"></span>
+            <span class="profile-nudge__text"><b data-i18n="app_profile_nudge_title"></b><small data-i18n="app_profile_nudge_sub"></small></span>
+            <svg class="list__chev"><use href="#i-chevron"/></svg>
+          </button>
+          <div class="rail-head"><b data-i18n="app_people_online"></b><button type="button" class="link-btn" id="rail-online-all" data-i18n="app_see_all"></button></div>
+          <div class="rail" id="rail-online"></div>
+          <div class="rail-head"><b data-i18n="app_friends"></b><button type="button" class="link-btn" id="rail-friends-all" data-i18n="app_see_all"></button></div>
+          <div class="rail" id="rail-friends"></div>
+          <div class="list list--spaced">
+            <label class="toggle-row">
+              <span class="list__icon"><svg><use href="#i-bell"/></svg></span>
+              <span class="toggle-row__text"><b data-i18n="app_notify_searches"></b><small data-i18n="app_notify_searches_sub"></small></span>
+              <input type="checkbox" class="switch" id="notify-searches">
+            </label>
+          </div>
+        </div>
+
+        <!-- searching -->
+        <div class="chat-state chat-state--center" id="chat-searching">
+          <div class="radar" aria-hidden="true">
+            <i></i><i></i><i></i>
+            <span class="radar__sweep"></span>
+            <span class="radar__dot radar__dot--1"></span><span class="radar__dot radar__dot--2"></span><span class="radar__dot radar__dot--3"></span>
+            <span class="radar__core"><svg><use href="#i-mask"/></svg></span>
+          </div>
+          <h2 class="title"><span data-i18n="app_searching_title"></span><span class="dots"><i>.</i><i>.</i><i>.</i></span></h2>
+          <p class="muted center" data-i18n="app_searching_sub"></p>
+          <div class="timer" id="search-timer">00:00</div>
+          <div class="search-info">
+            <span class="pill-stat"><i class="dot-live"></i><b id="search-waiting">0</b><small data-i18n="app_also_searching"></small></span>
+            <span class="pill-stat" id="search-filter-pill" hidden><svg><use href="#i-filter"/></svg><small id="search-filter-text"></small></span>
+          </div>
+          <p class="search-bg-note"><svg><use href="#i-bell"/></svg><span data-i18n="app_search_background"></span></p>
+          <div class="row search-actions">
+            <button class="btn btn--soft" id="search-back" type="button"><svg><use href="#i-chat"/></svg><span data-i18n="app_search_back_chats"></span></button>
+            <button class="btn btn--ghost" id="cancel-search" type="button" data-i18n="app_cancel"></button>
+          </div>
+        </div>
+
+        <!-- active chat -->
+        <div class="chat-state chat-room" id="chat-room">
+          <header class="chat-head">
+            <button class="icon-btn" id="chat-back" type="button" aria-label="Back"><svg><use href="#i-back"/></svg></button>
+            <button class="chat-head__who" id="partner-open" type="button">
+              <span class="avatar" id="partner-avatar"><svg><use href="#i-mask"/></svg><i class="avatar__status" id="partner-dot"></i></span>
+              <span class="chat-head__meta">
+                <b id="partner-name"></b>
+                <span class="chat-head__status" id="partner-status"></span>
+              </span>
+            </button>
+            <button class="streak-chip streak-chip--head" id="partner-streak" type="button" hidden></button>
+            <button class="icon-btn" id="chat-more" type="button" aria-label="More"><svg><use href="#i-more"/></svg></button>
+          </header>
+          <div class="messages" id="messages"></div>
+          <div class="quick-bar" id="quick-bar"></div>
+          <div class="reply-bar" id="reply-bar" hidden>
+            <svg class="reply-bar__icon" id="reply-bar-icon"><use href="#i-back"/></svg>
+            <span class="reply-bar__text"><b id="reply-bar-title"></b><small id="reply-bar-body"></small></span>
+            <button class="icon-btn" id="reply-bar-close" type="button" aria-label="Close"><svg><use href="#i-close"/></svg></button>
+          </div>
+          <form class="composer" id="composer" autocomplete="off">
+            <button class="icon-btn icon-btn--soft" id="attach" type="button" aria-label="More"><svg><use href="#i-plus"/></svg></button>
+            <input type="file" id="file-input" accept="image/*" multiple hidden>
+            <div class="composer__field">
+              <textarea id="input" rows="1" maxlength="2000" enterkeyhint="send"></textarea>
+            </div>
+            <button class="icon-btn icon-btn--soft composer__mic" id="mic" type="button" aria-label="Voice"><svg><use href="#i-mic"/></svg></button>
+            <button class="send" id="send" type="submit" aria-label="Send" disabled><svg><use href="#i-send"/></svg></button>
+            <div class="rec-bar" id="rec-bar">
+              <button class="icon-btn" id="rec-cancel" type="button" aria-label="Cancel"><svg><use href="#i-trash"/></svg></button>
+              <span class="rec-bar__dot"></span>
+              <span class="rec-bar__time" id="rec-time">0:00</span>
+              <span class="rec-bar__hint" data-i18n="app_voice_recording"></span>
+              <button class="send" id="rec-send" type="button" aria-label="Send"><svg><use href="#i-send"/></svg></button>
+            </div>
+          </form>
+        </div>
+
+        <!-- ended -->
+        <div class="chat-state chat-state--center" id="chat-ended">
+          <div class="icon-tile icon-tile--xl"><svg><use href="#i-chat"/></svg></div>
+          <h2 class="title" data-i18n="app_ended_title"></h2>
+          <p class="muted center" id="ended-text"></p>
+          <div class="ended-extra" id="ended-extra"></div>
+          <div class="stack">
+            <button class="btn btn--primary btn--block" id="ended-next" type="button"><svg><use href="#i-sparkle"/></svg><span data-i18n="app_find_new"></span></button>
+            <div class="row">
+              <button class="btn btn--soft" id="ended-report" type="button"><svg><use href="#i-flag"/></svg><span data-i18n="app_menu_report"></span></button>
+              <button class="btn btn--soft" id="ended-block" type="button"><svg><use href="#i-block"/></svg><span data-i18n="app_menu_block"></span></button>
+            </div>
+            <button class="btn btn--ghost btn--block" id="ended-home" type="button" data-i18n="app_go_home"></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- CAMPUS (v21: replaces dating; dating code and data are kept on the server, only hidden) -->
+      <div class="tab" id="tab-campus">
+        <header class="tab-head">
+          <h1 class="tab-head__title" data-i18n="app_nav_campus"></h1>
+          <div class="tab-head__actions">
+            <button class="icon-btn icon-btn--soft" type="button" data-campus="voice" aria-label="Student Voice"><svg><use href="#i-megaphone"/></svg></button>
+          </div>
+        </header>
+        <div id="campus-root"></div>
+      </div>
+
+      <!-- PROFILE -->
+      <div class="tab" id="tab-profile">
+        <div class="profile-card">
+          <div class="profile-card__glow"></div>
+          <div class="avatar avatar--xl"><svg><use href="#i-mask"/></svg><span class="crown-mark" id="profile-premium-mark" hidden><svg><use href="#i-crown"/></svg></span></div>
+          <div class="profile-card__id">
+            <small data-i18n="app_profile_id"></small>
+            <button class="id-chip" id="copy-id" type="button"><b id="profile-id">#0</b><svg><use href="#i-copy"/></svg></button>
+          </div>
+          <p class="tiny muted center" data-i18n="app_profile_id_note"></p>
+        </div>
+
+        <div class="stats stats--4">
+          <div class="stat"><b id="stat-chats">0</b><small data-i18n="app_profile_chats"></small></div>
+          <div class="stat"><b id="stat-messages">0</b><small data-i18n="app_profile_messages"></small></div>
+          <div class="stat stat--points"><b id="stat-points">0</b><small data-i18n="app_points"></small></div>
+          <div class="stat stat--date"><b id="stat-joined">-</b><small data-i18n="app_profile_joined"></small></div>
+        </div>
+
+        <button class="premium" id="premium-card" type="button">
+          <div class="premium__icon"><svg><use href="#i-crown"/></svg></div>
+          <div class="premium__text"><b data-i18n="app_profile_premium"></b><small id="premium-sub"></small></div>
+          <span class="badge badge--glow" id="premium-badge"></span>
+        </button>
+
+        <div class="list list--spaced">
+          <button class="list__item" id="open-my-profile" type="button"><span class="list__icon list__icon--gear"><svg><use href="#i-user"/></svg></span><span class="list__label"><span data-i18n="app_my_profile"></span><small class="list__sub" id="my-profile-sub"></small></span><svg class="list__chev"><use href="#i-chevron"/></svg></button>
+          <button class="list__item" id="open-friends" type="button"><span class="list__icon"><svg><use href="#i-users"/></svg></span><span class="list__label" data-i18n="app_friends"></span><span class="count-badge" id="friend-req-badge" hidden></span><span class="list__value" id="friends-count"></span><svg class="list__chev"><use href="#i-chevron"/></svg></button>
+        </div>
+        <div class="list list--spaced">
+          <button class="list__item" id="open-rewards" type="button"><span class="list__icon list__icon--gold"><svg><use href="#i-gift"/></svg></span><span class="list__label" data-i18n="app_rewards"></span><span class="list__value" id="profile-streak"></span><svg class="list__chev"><use href="#i-chevron"/></svg></button>
+          <button class="list__item" id="open-my-posts" type="button"><span class="list__icon"><svg><use href="#i-feather"/></svg></span><span class="list__label" data-i18n="app_my_posts"></span><svg class="list__chev"><use href="#i-chevron"/></svg></button>
+          <button class="list__item" id="open-admin" type="button" hidden><span class="list__icon list__icon--admin"><svg><use href="#i-shield"/></svg></span><span class="list__label" data-i18n="app_admin_panel"></span><span class="count-badge" id="admin-badge" hidden></span><svg class="list__chev"><use href="#i-chevron"/></svg></button>
+        </div>
+
+        <div class="section-title"><span data-i18n="app_settings"></span></div>
+        <div class="list">
+          <button class="list__item" id="open-settings" type="button"><span class="list__icon list__icon--gear"><svg><use href="#i-gear"/></svg></span><span class="list__label"><span data-i18n="app_settings"></span><small class="list__sub" data-i18n="app_settings_sub"></small></span><svg class="list__chev"><use href="#i-chevron"/></svg></button>
+          <button class="list__item" id="open-language" type="button"><span class="list__icon"><svg><use href="#i-globe"/></svg></span><span class="list__label" data-i18n="app_language"></span><span class="list__value" id="current-lang"></span><svg class="list__chev"><use href="#i-chevron"/></svg></button>
+          <button class="list__item" id="open-faq" type="button"><span class="list__icon list__icon--about"><svg><use href="#i-question"/></svg></span><span class="list__label"><span data-i18n="app_faq"></span><small class="list__sub" data-i18n="app_faq_sub"></small></span><svg class="list__chev"><use href="#i-chevron"/></svg></button>
+          <button class="list__item" id="open-support" type="button"><span class="list__icon list__icon--support"><svg><use href="#i-send"/></svg></span><span class="list__label"><span data-i18n="app_support"></span><small class="list__sub" data-i18n="app_support_sub"></small></span><span class="count-badge" id="support-badge" hidden></span><svg class="list__chev"><use href="#i-chevron"/></svg></button>
+          <button class="list__item" id="open-about" type="button"><span class="list__icon list__icon--about"><svg><use href="#i-info"/></svg></span><span class="list__label"><span data-i18n="app_about"></span><small class="list__sub" data-i18n="app_about_sub"></small></span><span class="list__value" id="about-version">v20</span><svg class="list__chev"><use href="#i-chevron"/></svg></button>
+        </div>
+        <button class="footer-note footer-note--btn" id="app-version-note" type="button">KIUT Anonymous · v20</button>
+      </div>
+
+      <nav class="tabbar tabbar--5" id="tabbar">
+        <span class="tabbar__lens" aria-hidden="true"></span>
+        <button class="tabbar__item is-active" data-tab="home" type="button"><svg><use href="#i-home"/></svg><span data-i18n="app_nav_home"></span></button>
+        <button class="tabbar__item" data-tab="feed" type="button"><svg><use href="#i-feather"/></svg><span data-i18n="app_nav_feed"></span></button>
+        <button class="tabbar__item" data-tab="chat" type="button"><svg><use href="#i-chat"/></svg><span data-i18n="app_nav_chat"></span><i class="tabbar__badge" id="chat-badge"></i></button>
+        <button class="tabbar__item" data-tab="campus" type="button"><svg><use href="#i-calendar"/></svg><span data-i18n="app_nav_campus"></span></button>
+        <button class="tabbar__item" data-tab="profile" type="button"><svg><use href="#i-user"/></svg><span data-i18n="app_nav_profile"></span></button>
+      </nav>
+
+      <!-- Stacked full-screen pages (post, compose, premium, admin ...) -->
+      <div class="pages" id="pages"></div>
+    </section>
+  </div>
+
+  <!-- Bottom sheet -->
+  <div class="sheet-backdrop" id="sheet-backdrop"></div>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true">
+    <div class="sheet__handle"></div>
+    <h3 class="sheet__title" id="sheet-title"></h3>
+    <div class="sheet__body" id="sheet-body"></div>
+  </div>
+
+  <!-- Image viewer -->
+  <div class="viewer" id="viewer"><img id="viewer-img" alt=""><button class="icon-btn viewer__close" id="viewer-close" type="button"><svg><use href="#i-close"/></svg></button></div>
+
+  <div class="toast" id="toast"></div>
+</body>
+</html>

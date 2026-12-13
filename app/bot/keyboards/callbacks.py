@@ -1,0 +1,51 @@
+from aiogram.filters.callback_data import CallbackData
+
+
+class AdminReportCB(CallbackData, prefix="ar"):
+    report_id: int
+    action: str  # 1d | 7d | perm | dismiss
+
+
+class ModerationCB(CallbackData, prefix="mod"):
+    target: str  # post | poll
+    item_id: int
+    approve: bool
+
+
+class MenuCB(CallbackData, prefix="m"):
+    """v7 bot menu: help | settings | contact | rules | privacy | home | lang:<code> | notif:<kind>."""
+
+    action: str
+
+
+class ContactCB(CallbackData, prefix="ct"):
+    """v7 contact the team: chosen topic (or "cancel")."""
+
+    kind: str
+
+
+class SupportStaffCB(CallbackData, prefix="sup"):
+    """v7 staff actions on a support message: a (answer) | c (close)."""
+
+    action: str
+    ticket_id: int
+
+
+class InlinePollCB(CallbackData, prefix="ip"):
+    """v8 vote in an anonymous poll sent with inline mode or /poll."""
+
+    token: str
+    option: int
+
+
+class GroupAnonCB(CallbackData, prefix="ga"):
+    """v8 anonymous group messages: accept (rules) | cancel | again | r (report). `value`: token or message id."""
+
+    action: str
+    value: str = ""
+
+
+class GroupSettingsCB(CallbackData, prefix="gs"):
+    """v8 group admin panel: anon_on | anon_off | lang_uz | lang_ru | lang_en | close."""
+
+    action: str

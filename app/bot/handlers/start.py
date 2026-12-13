@@ -1,0 +1,82 @@
+"""The bot is only the entrance: /start creates the user and opens the Mini App."""
+
+from __future__ import annotations
+
+from aiogram import Router
+from aiogram.filters import CommandObject, CommandStart
+from aiogram.fsm.context import FSMContext
+from aiogram.types import Message, ReplyKeyboardRemove
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.bot.keyboards import inline
+from app.core.config import get_settings
+from app.database.models import User
+from app.localization import t
+from app.services import user_service
+
+router = Router(name="start")
+
+
+def _profile_link_id(payload: str | None) -> int | None:
+    """`/start p123` comes from a shared profile link (v5): open the app on that profile."""
+    if payload and payload.startswith("p") and payload[1:].isdigit() and len(payload) <= 12:
+        return int(payload[1:])
+    return None
+
+
+async def _send_open_app(message: Message, lang: str, text_key: str, person_id: int | None = None) -> None:
+    url = get_settings().webapp_url
+    if url and person_id is not None:
+        url = f"{url}{'&' if '?' in url else '?'}p={person_id}"
+    markup = inline.open_app(lang, url)
+    if markup is None:
+        await message.answer(t(lang, "app_not_configured"))
+        return
+    await message.answer(t(lang, text_key), reply_markup=markup)
+
+
+@router.message(CommandStart())
+async def cmd_start(
+    message: Message, command: CommandObject, session: AsyncSession, lang: str, state: FSMContext
+) -> None:
+    await state.clear()
+    tg = message.from_user
+    payload = (command.args or "")[:64] or None
+    user, _ = await user_service.get_or_create(
+        session,
+        tg.id,
+        tg.username,
+        payload,
+        first_name=tg.first_name,
+        last_name=tg.last_name,
+        language=tg.language_code,
+        is_premium=bool(tg.is_premium) if tg.is_premium is not None else None,
+        sync_names=True,
+    )
+    if user.language is None:
+        # No language step any more: everyone starts in English and can switch in Settings.
+        await user_service.set_language(session, user, user_service.DEFAULT_START_LANGUAGE)
+    lang = user.language
+    # Remove the old reply keyboard from earlier versions of the bot.
+    cleanup = await message.answer("KIUT Anonymous", reply_markup=ReplyKeyboardRemove())
+    try:
+        await cleanup.delete()
+    except Exception:
+        pass
+    if payload and payload.startswith("ga_"):
+        # v8: "write anonymously to the group" button from a group chat.
+        from app.bot.handlers.group import start_anon
+
+        await start_anon(message, state, session, user, payload[3:], lang)
+        return
+    person_id = _profile_link_id(payload)
+    if person_id is not None:
+        await _send_open_app(message, lang, "bot_welcome", person_id)
+        return
+    # v7: welcome with the full menu (open app, help, settings, contact the team, rules...).
+    await message.answer(t(lang, "bot_welcome"), reply_markup=inline.main_menu(lang, get_settings().webapp_url))
+
+
+@router.message()
+async def any_message(message: Message, lang: str, user: User | None) -> None:
+    await message.answer(t(lang, "bot_open_hint"), reply_markup=inline.main_menu(lang, get_settings().webapp_url))

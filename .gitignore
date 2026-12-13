@@ -1,0 +1,19 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+data/
+logs/
+backups/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+.vscode/
+.idea/
+.claude/
+*.tar.gz
+# server address / open security findings: local only, never in a public repo
+docs/SERVER.local.md
+docs/REPOSITORY_AUDIT.md

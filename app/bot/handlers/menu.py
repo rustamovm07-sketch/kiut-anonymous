@@ -1,0 +1,323 @@
+"""v7 bot menu: help, settings (language, notifications), rules, privacy and
+"contact the team" (complaints, suggestions, questions, bug reports, ban appeals).
+
+Staff (ADMIN_IDS + moderators/admins) answer support messages right in the bot.
+"""
+
+from __future__ import annotations
+
+import html
+import logging
+
+from aiogram import F, Router
+from aiogram.filters import Command, StateFilter
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.state import State, StatesGroup
+from aiogram.types import CallbackQuery, Message
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.bot.keyboards import inline
+from app.bot.keyboards.callbacks import ContactCB, MenuCB, SupportStaffCB
+from app.core import release
+from app.core.config import get_settings
+from app.database.models import TICKET_KINDS, User
+from app.localization import SUPPORTED_LANGUAGES, t
+from app.services import admin_service, support_service, user_service
+from app.services.errors import ServiceError
+
+logger = logging.getLogger(__name__)
+router = Router(name="menu")
+
+NOTIFY_FIELDS = {"matches": "notify_matches", "comments": "notify_comments", "system": "notify_system"}
+
+
+class ContactForm(StatesGroup):
+    text = State()
+
+
+class StaffAnswer(StatesGroup):
+    text = State()
+
+
+def _url() -> str:
+    return get_settings().webapp_url
+
+
+def is_staff(user: User | None) -> bool:
+    return user is not None and admin_service.can(user, get_settings(), "support")
+
+
+async def _show(target: Message | CallbackQuery, text: str, markup) -> None:
+    """Edit the menu message in place when a button was pressed, else send a new one."""
+    if isinstance(target, CallbackQuery):
+        await target.answer()
+        try:
+            await target.message.edit_text(text, reply_markup=markup, disable_web_page_preview=True)
+            return
+        except Exception:
+            await target.message.answer(text, reply_markup=markup, disable_web_page_preview=True)
+            return
+    await target.answer(text, reply_markup=markup, disable_web_page_preview=True)
+
+
+# ------------------------------------------------------------------ screens
+
+async def show_home(target: Message | CallbackQuery, lang: str) -> None:
+    await _show(target, t(lang, "bot_welcome"), inline.main_menu(lang, _url()))
+
+
+async def show_help(target: Message | CallbackQuery, lang: str) -> None:
+    s = get_settings()
+    await _show(target, t(lang, "bot_help", searches=s.free_hourly_searches, chats=s.free_active_chats),
+                inline.back_menu(lang, _url()))
+
+
+def about_text(lang: str) -> str:
+    """Version, what is new in this release and what is planned (bot "About")."""
+    data = release.about(lang)
+    latest = data["changelog"][0]
+    news = "\n".join(f"• {html.escape(item)}" for item in latest["items"])
+    plans = "\n".join(f"• {html.escape(r['title'])} — <i>{t(lang, 'about_status_' + r['status'])}</i>"
+                      for r in data["roadmap"][:4])
+    return t(lang, "bot_about", version=data["version"], news=news, plans=plans)
+
+
+async def show_about(target: Message | CallbackQuery, lang: str) -> None:
+    await _show(target, about_text(lang), inline.about_menu(lang, _url()))
+
+
+# v9: the questions people ask most (the full list with search is in the app: ?go=faq)
+BOT_FAQ = (4, 6, 7, 10, 12, 13, 18, 19, 20, 21)
+
+
+def faq_vars() -> dict:
+    s = get_settings()
+    return {
+        "free_chats": s.free_active_chats, "premium_chats": s.premium_active_chats, "searches": s.free_hourly_searches,
+        "history_free": s.chat_history_hours, "history_premium_days": round(s.chat_history_hours_premium / 24),
+        "stories_free": s.free_stories_per_day, "stories_premium": s.premium_stories_per_day,
+        "post_limit": s.post_daily_limit, "post_limit_premium": s.post_daily_limit_premium,
+    }
+
+
+def faq_text(lang: str) -> str:
+    """Questions in bold, answers folded (expandable quotes): stays short in the chat."""
+    values = faq_vars()
+    parts = [t(lang, "bot_faq_title"), ""]
+    for n in BOT_FAQ:
+        parts.append(f"<b>❓ {html.escape(t(lang, f'app_faq_q_{n}'))}</b>")
+        parts.append(f"<blockquote expandable>{html.escape(t(lang, f'app_faq_a_{n}', **values))}</blockquote>")
+    parts.append(t(lang, "bot_faq_more"))
+    return "\n".join(parts)
+
+
+async def show_faq(target: Message | CallbackQuery, lang: str) -> None:
+    await _show(target, faq_text(lang), inline.faq_menu(lang, _url()))
+
+
+async def show_settings(target: Message | CallbackQuery, lang: str, session: AsyncSession, user: User | None) -> None:
+    notify = {}
+    if user is not None:
+        values = await user_service.get_notify_settings(session, user)
+        notify = {kind: bool(values.get(field, True)) for kind, field in NOTIFY_FIELDS.items()}
+    await _show(target, t(lang, "bot_settings"), inline.settings_menu(lang, _url(), notify))
+
+
+async def show_contact(target: Message | CallbackQuery, lang: str, user: User | None, state: FSMContext) -> None:
+    await state.clear()
+    if user is None:
+        await _show(target, t(lang, "bot_need_start"), inline.back_menu(lang, _url()))
+        return
+    banned = user.is_banned_now()
+    await _show(target, t(lang, "bot_contact_banned" if banned else "bot_contact"), inline.contact_kinds(lang, banned))
+
+
+# ------------------------------------------------------------------ commands
+
+@router.message(Command("help"))
+async def cmd_help(message: Message, lang: str, state: FSMContext) -> None:
+    await state.clear()
+    await show_help(message, lang)
+
+
+@router.message(Command("settings", "language"))
+async def cmd_settings(message: Message, lang: str, session: AsyncSession, user: User | None, state: FSMContext) -> None:
+    await state.clear()
+    await show_settings(message, lang, session, user)
+
+
+@router.message(Command("contact", "support", "report"))
+async def cmd_contact(message: Message, lang: str, user: User | None, state: FSMContext) -> None:
+    await show_contact(message, lang, user, state)
+
+
+@router.message(Command("about", "version"))
+async def cmd_about(message: Message, lang: str, state: FSMContext) -> None:
+    await state.clear()
+    await show_about(message, lang)
+
+
+@router.message(Command("faq"))
+async def cmd_faq(message: Message, lang: str, state: FSMContext) -> None:
+    await state.clear()
+    await show_faq(message, lang)
+
+
+@router.message(Command("rules"))
+async def cmd_rules(message: Message, lang: str, state: FSMContext) -> None:
+    await state.clear()
+    await _show(message, t(lang, "rules"), inline.back_menu(lang))
+
+
+@router.message(Command("privacy"))
+async def cmd_privacy(message: Message, lang: str, state: FSMContext) -> None:
+    await state.clear()
+    await _show(message, t(lang, "privacy", retention_days=get_settings().match_retention_days), inline.back_menu(lang))
+
+
+@router.message(Command("menu", "cancel"))
+async def cmd_menu(message: Message, lang: str, state: FSMContext) -> None:
+    await state.clear()
+    await show_home(message, lang)
+
+
+# ------------------------------------------------------------------ menu buttons
+
+@router.callback_query(MenuCB.filter())
+async def on_menu(
+    callback: CallbackQuery, callback_data: MenuCB, lang: str, session: AsyncSession, user: User | None, state: FSMContext
+) -> None:
+    action = callback_data.action
+    if action == "home":
+        await state.clear()
+        await show_home(callback, lang)
+    elif action == "help":
+        await show_help(callback, lang)
+    elif action == "settings":
+        await show_settings(callback, lang, session, user)
+    elif action == "contact":
+        await show_contact(callback, lang, user, state)
+    elif action == "about":
+        await show_about(callback, lang)
+    elif action == "faq":
+        await show_faq(callback, lang)
+    elif action == "rules":
+        await _show(callback, t(lang, "rules"), inline.back_menu(lang))
+    elif action == "privacy":
+        await _show(callback, t(lang, "privacy", retention_days=get_settings().match_retention_days), inline.back_menu(lang))
+    elif action.startswith(("lang_", "lang:")) and user is not None:
+        code = action[5:]
+        if code in SUPPORTED_LANGUAGES:
+            await user_service.set_language(session, user, code)
+            await show_settings(callback, code, session, user)
+            return
+        await callback.answer()
+    elif action.startswith(("notif_", "notif:")) and user is not None:
+        field = NOTIFY_FIELDS.get(action[6:])
+        if field is None:
+            await callback.answer()
+            return
+        values = await user_service.get_notify_settings(session, user)
+        await user_service.update_notify_settings(session, user, {field: not values.get(field, True)})
+        await show_settings(callback, lang, session, user)
+    else:
+        await callback.answer()
+
+
+# ------------------------------------------------------------------ contact the team
+
+@router.callback_query(ContactCB.filter())
+async def on_contact_kind(
+    callback: CallbackQuery, callback_data: ContactCB, lang: str, user: User | None, state: FSMContext
+) -> None:
+    kind = callback_data.kind
+    if kind == "cancel" or user is None:
+        await state.clear()
+        await show_home(callback, lang)
+        return
+    if kind not in TICKET_KINDS or (kind == "appeal") != user.is_banned_now():
+        await callback.answer()
+        return
+    await state.set_state(ContactForm.text)
+    await state.update_data(kind=kind)
+    await _show(callback, t(lang, "bot_contact_write", kind=t(lang, f"support_kind_{kind}")), inline.contact_cancel(lang))
+
+
+@router.message(StateFilter(ContactForm.text), F.text, ~F.text.startswith("/"))
+async def on_contact_text(message: Message, lang: str, session: AsyncSession, user: User | None, state: FSMContext,
+                          notifier=None) -> None:
+    if user is None:
+        await state.clear()
+        return
+    data = await state.get_data()
+    try:
+        ticket = await support_service.create_ticket(session, user, data.get("kind"), message.text, source="bot")
+    except ServiceError as exc:
+        key = {"support_too_short": "bot_contact_short", "support_limit": "bot_contact_limit",
+               "support_open_limit": "bot_contact_open_limit"}.get(exc.code, "error_generic")
+        await message.answer(t(lang, key), reply_markup=inline.contact_cancel(lang) if exc.code == "support_too_short" else None)
+        if exc.code != "support_too_short":
+            await state.clear()
+        return
+    await state.clear()
+    if notifier is not None:
+        notifier.support_new(ticket.id)
+    await message.answer(t(lang, "bot_contact_sent", id=ticket.id), reply_markup=inline.contact_done(lang, _url()))
+
+
+@router.message(StateFilter(ContactForm.text), ~F.text.startswith("/"))
+async def on_contact_other(message: Message, lang: str) -> None:
+    await message.answer(t(lang, "bot_contact_text_only"), reply_markup=inline.contact_cancel(lang))
+
+
+# ------------------------------------------------------------------ staff answers
+
+@router.callback_query(SupportStaffCB.filter())
+async def on_staff_action(
+    callback: CallbackQuery, callback_data: SupportStaffCB, lang: str, session: AsyncSession, user: User | None,
+    state: FSMContext,
+) -> None:
+    if not is_staff(user):
+        await callback.answer()
+        return
+    try:
+        ticket = await support_service.get_ticket(session, callback_data.ticket_id)
+    except ServiceError:
+        await callback.answer(t(lang, "bot_support_gone"), show_alert=True)
+        return
+    if callback_data.action == "c":
+        await support_service.close_ticket(session, callback.from_user.id, ticket.id)
+        await callback.answer(t(lang, "bot_support_closed"))
+        try:
+            await callback.message.edit_reply_markup(reply_markup=None)
+        except Exception:
+            pass
+        return
+    if callback_data.action == "a":
+        await state.set_state(StaffAnswer.text)
+        await state.update_data(ticket_id=ticket.id)
+        await callback.answer()
+        await callback.message.answer(
+            t(lang, "bot_support_answer_prompt", id=ticket.id, text=html.escape(ticket.text[:500])),
+            reply_markup=inline.contact_cancel(lang),
+        )
+        return
+    await callback.answer()
+
+
+@router.message(StateFilter(StaffAnswer.text), F.text, ~F.text.startswith("/"))
+async def on_staff_answer(message: Message, lang: str, session: AsyncSession, user: User | None, state: FSMContext,
+                          notifier=None) -> None:
+    if not is_staff(user):
+        await state.clear()
+        return
+    data = await state.get_data()
+    await state.clear()
+    try:
+        ticket = await support_service.answer_ticket(session, message.from_user.id, int(data.get("ticket_id", 0)), message.text)
+    except ServiceError:
+        await message.answer(t(lang, "bot_support_gone"))
+        return
+    if notifier is not None:
+        notifier.support_answer(ticket.id)
+    await message.answer(t(lang, "bot_support_answered", id=ticket.id))

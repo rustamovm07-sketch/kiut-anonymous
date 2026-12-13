@@ -1,0 +1,214 @@
+/* KIUT Anonymous v10 — designs, battery savers, memory game, admin chat view.
+
+   Designs (<html data-design="...">, set by app.js from the server):
+     minimal - the default for everyone: flat surfaces, no blur, no endless animations.
+               Telegram's webview repaints every blurred layer and every looping animation
+               on each frame; those made Android phones lag and iPhones warm.
+     glass   - Premium: the v9 "Liquid Glass" look (styles.css + glass.css as they are).
+     amoled  - Premium: like minimal, on pure black (saves battery on OLED screens). */
+
+/* ==================================================== battery: every design */
+
+/* Nothing animates while the app is in the background or behind a page / inactive tab. */
+html.is-bg *, html.is-bg *::before, html.is-bg *::after,
+.tab:not(.is-active) *, .tab:not(.is-active) *::before, .tab:not(.is-active) *::after,
+#screen-main.has-pages .tab *, #screen-main.has-pages .tab *::before, #screen-main.has-pages .tab *::after,
+.screen:not(.is-active) *, .screen:not(.is-active) *::before, .screen:not(.is-active) *::after {
+  animation-play-state: paused !important;
+}
+/* Long feeds: the phone lays out only the posts near the screen. */
+.feed > .post { content-visibility: auto; contain-intrinsic-size: auto 190px; }
+
+/* ================================================== minimal + amoled (flat) */
+
+:root:not([data-design="glass"]) {
+  --bg: #0E0E13;
+  --bg-2: #111118;
+  --card: #16161E;
+  --card-2: #1D1D27;
+  --card-3: #252531;
+  --line: rgba(255, 255, 255, .07);
+  --line-2: rgba(255, 255, 255, .11);
+  --glass: #16161E;
+  --glass-strong: #1D1D27;
+  --glass-tint: #1B1826;
+  --glass-line: rgba(255, 255, 255, .07);
+  --glass-hi: 0 0 #0000;
+  --glass-lo: 0 0 #0000;
+  --glass-shadow: 0 0 #0000;
+  --fill: rgba(255, 255, 255, .08);
+  --fill-2: rgba(255, 255, 255, .05);
+  --blur: none;
+  --blur-heavy: none;
+  --lit-none: linear-gradient(transparent, transparent);
+}
+:root[data-design="amoled"] {
+  --bg: #000000;
+  --bg-2: #000000;
+  --card: #0B0B0F;
+  --card-2: #121218;
+  --card-3: #1A1A22;
+  --glass: #0B0B0F;
+  --glass-strong: #121218;
+  --glass-tint: #100D18;
+  --glass-line: rgba(255, 255, 255, .09);
+  --line: rgba(255, 255, 255, .08);
+}
+:root:not([data-design="glass"]) body { background: var(--bg); }
+
+/* No blur anywhere (the deliberate privacy blurs on photos are `filter`, they stay). */
+:root:not([data-design="glass"]) *,
+:root:not([data-design="glass"]) *::before,
+:root:not([data-design="glass"]) *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+/* No living background, glows or specular rims. */
+:root:not([data-design="glass"]) .ambient,
+:root:not([data-design="glass"]) .cta__shine,
+:root:not([data-design="glass"]) .search-card__glow,
+:root:not([data-design="glass"]) .profile-card__glow,
+:root:not([data-design="glass"]) .pcard__glow,
+:root:not([data-design="glass"]) .page::before,
+:root:not([data-design="glass"]) .btn--primary::after,
+:root:not([data-design="glass"]) :is(.card, .post, .list, .tile, .profile-card, .trend, .premium, .daily, .price, .pcard,
+  .mod-card, .kpi, .chart-card, .points-hero, .lang-option, .pulse__item, .locked, .sheet, .tabbar)::before { display: none !important; }
+
+/* Decorative endless animations stop; spinners, typing dots and the reaction pad keep moving. */
+:root:not([data-design="glass"]) :is(.brandmark--pulse, .daily__icon, .hearts-art i, .hearts-art__core svg, .match-pop__hearts svg,
+  .premium-hero__crown, .orb i, .orb__core svg, .empty-art span, .live-dot, .dot-live, .radar__sweep, .radar__dot,
+  .p-avatar--boosted, .name-glow, .boost-hero b, .lux-card__wheel i, .streak-chip.is-risk, .pulse__item b::before),
+:root:not([data-design="glass"]) [class*="cover--"]::before,
+:root:not([data-design="glass"]) [class*="frame--"]::after { animation: none !important; }
+:root:not([data-design="glass"]) :is(.radar__sweep, .radar__dot) { display: none; }
+
+/* Covered tabs / pages: dim with a cheap overlay colour, not a full-screen filter. */
+:root:not([data-design="glass"]) .page.is-covered,
+:root:not([data-design="glass"]) #screen-main.has-pages .tab.is-active { filter: none !important; }
+:root:not([data-design="glass"]) .page { background: var(--bg); box-shadow: -12px 0 24px -16px rgba(0, 0, 0, .9); }
+
+/* Flat chrome */
+:root:not([data-design="glass"]) .tabbar {
+  background: var(--card); border: 1px solid var(--line-2); box-shadow: 0 12px 28px -16px rgba(0, 0, 0, .9);
+}
+:root:not([data-design="glass"]) .tabbar__lens { background: rgba(var(--primary-rgb), .18); box-shadow: none; }
+:root:not([data-design="glass"]) .tabbar.is-moving .tabbar__lens { animation: none; }
+:root:not([data-design="glass"]) .tabbar__item.is-active svg { filter: none; color: var(--accent); }
+:root:not([data-design="glass"]) .tabbar__badge { box-shadow: 0 0 0 2px var(--card); }
+:root:not([data-design="glass"]) :is(.page__head, .chat-head, .composer) { background: var(--bg-2); border-color: var(--line); }
+:root:not([data-design="glass"]) .sheet { background: var(--card); border: 1px solid var(--line-2); box-shadow: 0 -10px 40px -20px rgba(0, 0, 0, .9); }
+:root:not([data-design="glass"]) .sheet-backdrop { background: rgba(0, 0, 0, .6); }
+:root:not([data-design="glass"]) .toast { background: var(--card-3); box-shadow: 0 10px 24px -14px rgba(0, 0, 0, .9); }
+:root:not([data-design="glass"]) .conn-banner { background: var(--card-3); box-shadow: none; }
+:root:not([data-design="glass"]) .pill { background: var(--card); }
+
+/* Flat surfaces and accents */
+:root:not([data-design="glass"]) :is(.btn--primary, .send, .switch:checked) { background: var(--primary-2); box-shadow: none; }
+:root:not([data-design="glass"]) .btn--soft, :root:not([data-design="glass"]) .icon-btn--soft { box-shadow: none; }
+:root:not([data-design="glass"]) .msg--out .bubble { background: var(--primary-2); box-shadow: none; }
+:root:not([data-design="glass"]) .msg--in .bubble { background: var(--card-2); border-color: var(--line); box-shadow: none; }
+:root:not([data-design="glass"]) .sys { background: var(--card); }
+:root:not([data-design="glass"]) .fab { background: var(--primary-2); box-shadow: 0 10px 22px -12px rgba(0, 0, 0, .9); }
+:root:not([data-design="glass"]) :is(.brandmark, .brandmark--sm, .avatar, .tile__icon, .daily__icon, .cta__icon, .daily__action) { box-shadow: none; }
+:root:not([data-design="glass"]) .greet__title { background: none; color: var(--text); -webkit-text-fill-color: currentColor; }
+:root:not([data-design="glass"]) .grad-text { background: none; color: var(--accent); -webkit-text-fill-color: currentColor; }
+:root:not([data-design="glass"]) .cta { background: var(--primary-2); box-shadow: none; }
+:root:not([data-design="glass"]) .daily { background: var(--card); border-color: rgba(251, 191, 36, .22); box-shadow: none; }
+:root:not([data-design="glass"]) .trend, :root:not([data-design="glass"]) .tile { background: var(--card); }
+:root:not([data-design="glass"]) .orb { width: 116px; height: 116px; margin: 10px 0 6px; }
+:root:not([data-design="glass"]) .orb i:nth-child(1), :root:not([data-design="glass"]) .orb i:nth-child(2) { display: none; }
+:root:not([data-design="glass"]) .orb i:nth-child(3) { inset: 0; background: var(--card); border: 1px solid rgba(var(--accent-rgb), .28); box-shadow: none; }
+:root:not([data-design="glass"]) .orb__core { color: var(--accent); }
+:root:not([data-design="glass"]) .orb__core svg { width: 46px; height: 46px; filter: none; }
+:root:not([data-design="glass"]) .pulse__item:first-child b::before { box-shadow: none; }
+:root:not([data-design="glass"]) .skeleton i { background: var(--card-2); animation: none; }
+
+/* AMOLED: true black chrome */
+:root[data-design="amoled"] :is(.page__head, .chat-head, .composer, .page) { background: #000; }
+:root[data-design="amoled"] .tabbar { background: #000; }
+:root[data-design="amoled"] .msg--in .bubble { background: #15151B; }
+
+/* ===================================================== design picker */
+
+.design-row { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
+.design-row .toggle-row__text b { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.designs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.design-opt {
+  position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 6px 6px 8px;
+  border-radius: 16px; border: 1.5px solid var(--line-2); background: var(--card-2); color: inherit; text-align: center;
+  font-size: 12.5px; font-weight: 650;
+}
+.design-opt.is-active { border-color: var(--accent); }
+.design-opt.is-locked { opacity: .55; }
+.design-opt__art { height: 54px; border-radius: 11px; position: relative; overflow: hidden; }
+.design-opt__art i { position: absolute; left: 8px; right: 8px; height: 8px; border-radius: 4px; }
+.design-opt__art i:nth-child(1) { top: 10px; width: 55%; }
+.design-opt__art i:nth-child(2) { top: 24px; }
+.design-opt__art i:nth-child(3) { bottom: 8px; left: auto; width: 36%; height: 12px; border-radius: 6px; }
+.design-opt__art--minimal { background: #0E0E13; border: 1px solid rgba(255, 255, 255, .08); }
+.design-opt__art--minimal i { background: #24242F; }
+.design-opt__art--minimal i:nth-child(3) { background: var(--primary-2); }
+.design-opt__art--glass { background: radial-gradient(80% 90% at 15% 0%, rgba(124, 58, 237, .8), transparent 70%), radial-gradient(70% 80% at 100% 100%, rgba(219, 39, 119, .55), transparent 70%), #120E22; }
+.design-opt__art--glass i { background: rgba(255, 255, 255, .2); }
+.design-opt__art--glass i:nth-child(3) { background: linear-gradient(90deg, #9F72FF, #C084FC); }
+.design-opt__art--amoled { background: #000; border: 1px solid rgba(255, 255, 255, .1); }
+.design-opt__art--amoled i { background: #15151B; }
+.design-opt__art--amoled i:nth-child(3) { background: var(--accent); }
+.design-opt__lock { position: absolute; top: 10px; right: 10px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: rgba(0, 0, 0, .6); color: #FCD34D; }
+.design-opt__lock svg { width: 12px; height: 12px; }
+.design-note { margin: 0; font-size: 12px; color: var(--muted); }
+
+/* ======================================================== memory game */
+
+.memory { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px auto 0; width: min(100%, 288px); perspective: 600px; }
+.memory__card {
+  position: relative; aspect-ratio: 1; border-radius: 12px; padding: 0; color: inherit;
+  transform-style: preserve-3d; transition: transform .35s var(--ease);
+}
+.memory__card.is-up { transform: rotateY(180deg); }
+.memory__face {
+  position: absolute; inset: 0; display: grid; place-items: center; border-radius: inherit;
+  -webkit-backface-visibility: hidden; backface-visibility: hidden;
+}
+.memory__back {
+  background: rgba(var(--primary-rgb), .22); border: 1px solid rgba(var(--accent-rgb), .3);
+  color: rgba(var(--accent-rgb), .75); font-size: 18px; font-weight: 800;
+}
+.memory__front { transform: rotateY(180deg); background: var(--card-2, #1D1D27); border: 1px solid var(--line-2, rgba(255, 255, 255, .1)); font-size: 30px; line-height: 1; }
+.memory__card:not([disabled]):active .memory__back { background: rgba(var(--primary-rgb), .38); }
+.memory__card.is-you .memory__front { border-color: rgba(var(--primary-rgb), .9); background: rgba(var(--primary-rgb), .2); }
+.memory__card.is-partner .memory__front { border-color: rgba(236, 72, 153, .9); background: rgba(236, 72, 153, .16); }
+.memory__card.is-team .memory__front { border-color: rgba(34, 197, 94, .8); background: rgba(34, 197, 94, .14); }
+.memory__card.is-open .memory__front { border-color: #FCD34D; }
+.memory__card[disabled] { cursor: default; }
+.memory-bar { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; font-size: 13px; font-weight: 650; }
+.memory-bar span { padding: 3px 10px; border-radius: 999px; background: rgba(255, 255, 255, .07); }
+.memory-bar .is-you { color: #C4B5FD; }
+.memory-bar .is-partner { color: #F9A8D4; }
+.memory-stars { font-size: 22px; letter-spacing: 2px; }
+.reduce-motion .memory__card { transition: none; }
+
+/* ================================================= admin note in a chat */
+
+.event-card--admin { width: min(100%, 340px); border: 1px solid rgba(250, 204, 21, .35); background: rgba(250, 204, 21, .08); text-align: left; align-items: stretch; }
+.event-card--admin .event-card__label { color: #FDE68A; }
+.event-card--admin p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+
+/* ==================================================== admin chat view */
+
+.adm-live { display: flex; align-items: center; gap: 8px; margin: 14px 2px 8px; font-size: 13px; font-weight: 650; color: var(--muted); }
+.adm-live.is-on { color: #4ADE80; }
+.adm-live.is-on .adm-dot { background: #22C55E; }
+.adm-log { display: flex; flex-direction: column; gap: 6px; }
+.adm-msg { max-width: 86%; padding: 8px 11px; border-radius: 14px; background: var(--card-2, #1D1D27); border: 1px solid var(--line, rgba(255, 255, 255, .07)); }
+.adm-msg--a { align-self: flex-start; }
+.adm-msg--b { align-self: flex-end; background: rgba(var(--primary-rgb), .18); border-color: rgba(var(--primary-rgb), .35); }
+.adm-msg--admin { align-self: center; background: rgba(250, 204, 21, .08); border-color: rgba(250, 204, 21, .35); }
+.adm-msg__head { display: block; margin-bottom: 2px; font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: .02em; }
+.adm-msg__text { font-size: 14.5px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.adm-msg__img { display: block; max-width: 100%; max-height: 220px; border-radius: 10px; margin: 2px 0; }
+.adm-msg audio { width: 220px; max-width: 100%; height: 36px; }
+.adm-msg__tag { color: #FCD34D; font-size: 11px; }
+.adm-log__typing { display: block; margin: 6px 2px; color: var(--accent); font-size: 12.5px; }
+.adm-log__typing[hidden] { display: none; }
+.adm-note { display: flex; gap: 8px; margin: 16px 0 6px; }
+.adm-note input { flex: 1; min-width: 0; }
+.adm-note .btn { height: 46px; padding: 0 16px; }
