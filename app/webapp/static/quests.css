@@ -1,0 +1,46 @@
+/* KIUT Anonymous v23 — bonus quests (quests.js): home card, quests page, admin review. */
+
+.qs-home { margin-top: 10px; }
+.qs-home .daily__icon { background: linear-gradient(135deg, #FFB800, #FF7A00); color: #fff; }
+.qs-home .daily__action { min-width: 30px; text-align: center; }
+
+.qs-hero { display: flex; flex-direction: column; gap: 4px; padding: 16px; margin-bottom: 12px; border-radius: var(--r-md, 18px); color: #fff;
+  background: var(--kiut-band, linear-gradient(135deg, #0096DB, #0A4A70)); }
+.qs-hero b { font-size: 17px; letter-spacing: -.01em; }
+.qs-hero small { font-size: 13px; opacity: .85; line-height: 1.45; }
+.qs-hero__sum { align-self: flex-start; margin-top: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
+  color: #3B2A00; background: var(--kiut-gold, #FFD166); }
+
+.qs-card { display: flex; flex-direction: column; gap: 10px; padding: 14px; margin-bottom: 10px; border-radius: var(--r-md, 18px);
+  background: var(--card); border: 1px solid var(--line); }
+.qs-card--approved { opacity: .72; }
+.qs-card__head { display: flex; gap: 12px; align-items: flex-start; }
+.qs-card__icon { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; color: #fff; background: var(--primary); }
+.qs-card__icon svg { width: 20px; height: 20px; }
+.qs-card__icon--telegram { background: linear-gradient(135deg, #2AABEE, #1E88D1); }
+.qs-card__icon--instagram { background: linear-gradient(135deg, #F58529, #DD2A7B 55%, #8134AF); }
+.qs-card__icon--story { background: linear-gradient(135deg, #DD2A7B, #8134AF); }
+.qs-card__text { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.qs-card__text b { font-size: 15px; line-height: 1.3; }
+.qs-card__text p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+.qs-rewards { display: flex; flex-wrap: wrap; gap: 6px; }
+.qs-chip { padding: 4px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; }
+.qs-chip--points { color: #7A4B00; background: rgba(255, 184, 0, .2); }
+.qs-chip--premium { color: #5B2DB3; background: rgba(139, 92, 246, .16); }
+.qs-chip--gift { color: #B0285F; background: rgba(221, 42, 123, .13); }
+[data-theme="dark"] .qs-chip--points { color: #FFD166; }
+[data-theme="dark"] .qs-chip--premium { color: #C4B5FD; }
+[data-theme="dark"] .qs-chip--gift { color: #F9A8D4; }
+.qs-card__foot { display: flex; flex-direction: column; gap: 8px; }
+.qs-card__foot .fine { margin: 0; }
+.qs-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.qs-btns .btn { flex: 1 1 auto; }
+.qs-state { font-size: 13.5px; font-weight: 700; }
+.qs-state--ok { color: #12A150; }
+.qs-state--wait { color: #C27C0E; }
+.qs-rejected { margin: 0; padding: 8px 10px; border-radius: 12px; font-size: 13px; color: #B42318; background: rgba(229, 72, 77, .1); }
+
+/* admin review */
+.qs-review { display: flex; flex-direction: column; gap: 8px; }
+.qs-proof { display: block; width: 100%; max-height: 420px; object-fit: contain; border-radius: 14px; background: var(--fill-2, rgba(127, 127, 127, .12));
+  cursor: zoom-in; }

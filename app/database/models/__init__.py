@@ -163,5 +163,16 @@ from app.database.models.planner import (
     PlannerTask,
     TimetableEntry,
 )
+from app.database.models.quests import (
+    CLAIM_APPROVED,
+    CLAIM_PENDING,
+    CLAIM_REJECTED,
+    QUEST_KINDS,
+    QUEST_VERIFY,
+    SOURCE_QUEST,
+    Quest,
+    QuestClaim,
+    QuestReminder,
+)
 
-__all__ = [name for name in dir() if not name.startswith("_")]
+__all__ =[name for name in dir() if not name.startswith("_")]

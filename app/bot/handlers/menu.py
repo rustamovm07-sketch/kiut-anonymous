@@ -17,7 +17,7 @@ from aiogram.types import CallbackQuery, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.keyboards import inline
-from app.bot.keyboards.callbacks import AttendCB, ContactCB, MenuCB, PlannerCB, SupportStaffCB
+from app.bot.keyboards.callbacks import AttendCB, ContactCB, MenuCB, PlannerCB, QuestCB, SupportStaffCB
 from app.core import release
 from app.core.config import get_settings
 from app.database.models import TICKET_KINDS, User
@@ -233,6 +233,49 @@ async def attendance_view(session: AsyncSession, user: User | None, lang: str):
     return "\n".join(parts), inline.attendance_menu(lang, _url(), pending)
 
 
+def _reward_text(lang: str, rewards: dict) -> str:
+    from app.services.luxe_service import GIFTS
+
+    parts = []
+    if rewards.get("points"):
+        parts.append(t(lang, "bot_reward_points", n=f"{rewards['points']:,}".replace(",", " ")))
+    if rewards.get("premium_days"):
+        parts.append(t(lang, "bot_reward_premium", n=rewards["premium_days"]))
+    if rewards.get("gift") and rewards["gift"] in GIFTS:
+        parts.append(t(lang, "bot_reward_gift"))
+    return " + ".join(parts)
+
+
+async def quests_view(session: AsyncSession, user: User | None, lang: str):
+    """v23 /bonus: the quests, what they give and what is done."""
+    from app.services import quest_service
+
+    if user is None:
+        return t(lang, "bot_need_start"), inline.back_menu(lang, _url())
+    data = await quest_service.for_user(session, user)
+    if not data["items"]:
+        return t(lang, "bot_quests_empty"), inline.quests_menu(lang, _url(), [], data["reminders"])
+    marks = {"approved": "✅", "pending": "⏳", "rejected": "↩️"}
+    parts = [t(lang, "bot_quests_title"), ""]
+    for q in data["items"]:
+        mark = marks.get(q["status"], "🎯")
+        line = f"{mark} <b>{html.escape(q['title'])}</b> — {_reward_text(lang, q['rewards'])}"
+        if q["status"] == "pending":
+            line += f"\n<i>{t(lang, 'bot_quest_pending')}</i>"
+        elif q["status"] == "rejected":
+            line += f"\n<i>{t(lang, 'bot_quest_rejected', note=html.escape(q['note'] or '—'))}</i>"
+        elif q["status"] is None and q["verify"] == "proof":
+            line += f"\n<i>{t(lang, 'bot_quest_proof_hint')}</i>"
+        parts.append(line)
+    parts += ["", t(lang, "bot_quests_done", done=data["done"], total=len(data["items"]))]
+    return "\n".join(parts), inline.quests_menu(lang, _url(), data["items"], data["reminders"])
+
+
+async def show_quests(target: Message | CallbackQuery, lang: str, session: AsyncSession, user: User | None) -> None:
+    text, markup = await quests_view(session, user, lang)
+    await _show(target, text, markup)
+
+
 async def show_attendance(target: Message | CallbackQuery, lang: str, session: AsyncSession, user: User | None) -> None:
     text, markup = await attendance_view(session, user, lang)
     await _show(target, text, markup)
@@ -417,6 +460,12 @@ async def cmd_attendance(message: Message, lang: str, session: AsyncSession, use
     await show_attendance(message, lang, session, user)
 
 
+@router.message(Command("bonus", "quests"))
+async def cmd_quests(message: Message, lang: str, session: AsyncSession, user: User | None, state: FSMContext) -> None:
+    await state.clear()
+    await show_quests(message, lang, session, user)
+
+
 @router.message(Command("news", "yangiliklar"))
 async def cmd_news(message: Message, lang: str, session: AsyncSession, state: FSMContext) -> None:
     await state.clear()
@@ -447,6 +496,8 @@ async def on_menu(
         await show_deadlines(callback, lang, session, user)
     elif action == "attendance":
         await show_attendance(callback, lang, session, user)
+    elif action == "quests":
+        await show_quests(callback, lang, session, user)
     elif action == "news":
         await show_news(callback, lang, session)
     elif action == "events":
@@ -522,6 +573,54 @@ async def on_list_done(callback: CallbackQuery, callback_data: PlannerCB, lang: 
         await callback.message.edit_text(text, reply_markup=markup, disable_web_page_preview=True)
     except Exception:
         pass
+
+
+@router.callback_query(QuestCB.filter())
+async def on_quest(callback: CallbackQuery, callback_data: QuestCB, lang: str, session: AsyncSession,
+                   user: User | None) -> None:
+    """v23: the quest list / "check" (the bot asks Telegram itself) / mute or unmute the reminder."""
+    from app.core.config import get_settings
+    from app.services import quest_service
+
+    if user is None or user.is_banned_now() or not user.is_registered:
+        await callback.answer(t(lang, "bot_need_start"), show_alert=True)
+        return
+    action = callback_data.action
+    if action in ("mute", "unmute"):
+        await quest_service.set_reminders(session, user, action == "unmute")
+        await callback.answer(t(lang, "bot_quests_muted" if action == "mute" else "bot_quests_unmuted"), show_alert=True)
+        if callback.message is None:
+            return
+        markup = callback.message.reply_markup
+        from_reminder = markup is not None and any(
+            b.callback_data == QuestCB(action="list").pack() for row in markup.inline_keyboard for b in row)
+        try:
+            if from_reminder:  # the daily message: keep only "open"
+                await callback.message.edit_reply_markup(reply_markup=inline.open_app(lang, inline.app_url(_url(), "quests")))
+            else:
+                text, markup = await quests_view(session, user, lang)
+                await callback.message.edit_text(text, reply_markup=markup, disable_web_page_preview=True)
+        except Exception:
+            pass
+        return
+    if action == "check":
+        try:
+            result = await quest_service.claim(session, get_settings(), user, callback_data.item, None, callback.bot)
+        except ServiceError as exc:
+            await callback.answer(t(lang, f"app_err_{exc.code}"), show_alert=True)
+            return
+        if result["status"] == "approved":
+            await callback.answer(t(lang, "bot_quest_won", reward=_reward_text(lang, result["rewards"])), show_alert=True)
+    else:
+        await callback.answer()
+    text, markup = await quests_view(session, user, lang)
+    try:
+        await callback.message.edit_text(text, reply_markup=markup, disable_web_page_preview=True)
+    except Exception:
+        try:
+            await callback.message.answer(text, reply_markup=markup, disable_web_page_preview=True)
+        except Exception:
+            pass
 
 
 ATTEND_CODES = {"p": "present", "a": "absent", "e": "excused"}

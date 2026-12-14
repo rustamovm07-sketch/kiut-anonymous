@@ -147,6 +147,7 @@
       planner: () => { K.setTab('campus'); if (K.planner) K.planner.open(); },
       timetable: () => { K.setTab('campus'); if (K.planner) K.planner.openTimetable(); },
       deadlines: () => { K.setTab('campus'); if (K.planner) K.planner.openTasks(); },
+      quests: () => { if (K.quests) K.quests.open(); },
       attendance: () => { K.setTab('campus'); if (K.planner) K.planner.openAttendance(); },
       gpa: () => { K.setTab('campus'); if (K.planner) K.planner.openGpa(); },
       links: () => { K.setTab('campus'); if (K.planner) K.planner.openLinks(); },

@@ -15,6 +15,8 @@
     // v21 campus (campus_admin.js): Student Voice, its statistics, events, market, study hub, KIUT news
     ['voice', 'megaphone', 'voice'], ['vstats', 'chart', 'voice_stats'], ['events', 'calendar', 'events'],
     ['market', 'gift', 'market'], ['study', 'book', 'study'], ['news', 'globe', 'news'],
+    // v23 bonus quests (quests.js): channel / Instagram / story tasks with rewards, screenshots, daily reminder
+    ['quests', 'star', 'quests'],
   ];
   let perms = [];
   let navEl = null;
@@ -24,7 +26,7 @@
     if (!navEl || !perms.includes('stats')) return;
     try {
       const c = await api('/api/admin/counts');
-      [['queue', c.pending], ['reports', c.reports], ['support', c.support], ['voice', c.voice], ['events', c.events]].forEach(([key, n]) => {
+      [['queue', c.pending], ['reports', c.reports], ['support', c.support], ['voice', c.voice], ['events', c.events], ['quests', c.quests || 0]].forEach(([key, n]) => {
         const item = navEl.querySelector('[data-key="' + key + '"]');
         if (!item) return;
         let badge = item.querySelector('.count-badge');

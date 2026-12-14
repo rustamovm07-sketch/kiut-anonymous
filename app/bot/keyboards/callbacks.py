@@ -62,6 +62,13 @@ class PlannerCB(CallbackData, prefix="pl"):
     item: int = 0
 
 
+class QuestCB(CallbackData, prefix="q"):
+    """v23 bonus quests in the bot: list | check (item = quest id) | mute | unmute."""
+
+    action: str
+    item: int = 0
+
+
 class AttendCB(CallbackData, prefix="at"):
     """v23 /attendance: mark a class (entry = timetable row, day = YYYY-MM-DD, s = p | a | e)."""
 

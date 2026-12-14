@@ -20,6 +20,7 @@ from app.services import admin_service, billing_service, media_service, rewards_
 from app.services.errors import ServiceError
 from app.webapp.api import admin as admin_api
 from app.webapp.api import campus as campus_api
+from app.webapp.api import quests as quests_api
 from app.webapp.api import content as content_api
 from app.webapp.api import groups as groups_api
 from app.webapp.api import shop as shop_api
@@ -271,14 +272,14 @@ def create_app(
         path = media_service.media_file(settings, folder, name)
         if path is None:
             raise HTTPException(status_code=404, detail="not_found")
-        cache = "private, max-age=86400" if folder == "chat" else "public, max-age=86400"
+        cache = "private, max-age=86400" if folder in media_service.PRIVATE_FOLDERS else "public, max-age=86400"
         return FileResponse(path, media_type=media_service.media_type(name),
                             headers={"Cache-Control": cache, "X-Content-Type-Options": "nosniff"})
 
     # v21: the dating section is switched off by default (owner's decision, DATING_ENABLED=false).
     # app/webapp/api/dating.py and the dating tables are kept untouched, so it can come back
     # without losing anyone's profile.
-    modules = [me_api, content_api, admin_api, social_api, stories_api, support_api, groups_api, shop_api, campus_api]
+    modules = [me_api, content_api, admin_api, social_api, stories_api, support_api, groups_api, shop_api, campus_api, quests_api]
     if settings.dating_enabled:
         from app.webapp.api import dating as dating_api
 

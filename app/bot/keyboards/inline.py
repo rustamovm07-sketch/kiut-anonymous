@@ -11,6 +11,7 @@ from app.bot.keyboards.callbacks import (
     ModerationCB,
     PanelCB,
     PlannerCB,
+    QuestCB,
     SupportStaffCB,
 )
 from app.localization import SUPPORTED_LANGUAGES, t
@@ -57,6 +58,7 @@ def main_menu(lang: str, url: str, staff: bool = False) -> InlineKeyboardMarkup:
     rows: list[list[InlineKeyboardButton]] = []
     if url:
         rows.append([_web(t(lang, "btn_open_app"), url)])
+    rows.append([_menu(t(lang, "btn_quests"), "quests")])  # v23 bonus quests (points / Premium / gifts)
     # v23: the whole student day right in the bot (no app needed): today, week, deadlines, attendance
     rows.append([_menu(t(lang, "btn_today"), "today"), _menu(t(lang, "btn_week"), "week")])
     rows.append([_menu(t(lang, "btn_deadlines"), "deadlines"), _menu(t(lang, "btn_attendance"), "attendance")])
@@ -116,6 +118,44 @@ def attendance_menu(lang: str, url: str, pending: list[dict]) -> InlineKeyboardM
     if url:
         rows.append([_web(t(lang, "btn_open_in_app"), url, "attendance")])
     rows.append([_menu(t(lang, "btn_refresh"), "attendance"), _menu(t(lang, "btn_back"), "home")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def _qb(text: str, action: str, item: int = 0) -> InlineKeyboardButton:
+    return InlineKeyboardButton(text=text, callback_data=QuestCB(action=action, item=item).pack())
+
+
+def quest_reminder(lang: str, url: str) -> InlineKeyboardMarkup:
+    """v23 under the daily reminder: open the quests (app / bot) or stop the reminder."""
+    rows = []
+    if url:
+        rows.append([_web(t(lang, "btn_quests_open"), url, "quests")])
+    rows.append([_qb(t(lang, "btn_quests_in_bot"), "list")])
+    rows.append([_qb(t(lang, "btn_quests_mute"), "mute")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def quests_menu(lang: str, url: str, items: list[dict], reminders: bool) -> InlineKeyboardMarkup:
+    """v23 /bonus: for each quest still to do - its link and "check" (Telegram / link quests);
+    screenshot quests open the app (the photo is sent there)."""
+    rows = []
+    for q in items:
+        if q["status"] in ("approved", "pending"):
+            continue
+        title = _short(q["title"], 28)
+        if q["verify"] == "proof":
+            if url:
+                rows.append([_web(f"📸 {title}", url, "quests")])
+            continue
+        line = []
+        if q["url"]:
+            line.append(InlineKeyboardButton(text=f"↗️ {title}", url=q["url"]))
+        line.append(_qb(t(lang, "btn_quest_check"), "check", q["id"]))
+        rows.append(line)
+    if url:
+        rows.append([_web(t(lang, "btn_quests_open"), url, "quests")])
+    rows.append([_qb(t(lang, "btn_quests_mute") if reminders else t(lang, "btn_quests_unmute"), "mute" if reminders else "unmute"),
+                 _menu(t(lang, "btn_back"), "home")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 

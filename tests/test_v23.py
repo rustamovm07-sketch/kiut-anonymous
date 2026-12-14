@@ -191,6 +191,7 @@ def test_texts_for_the_new_screens():
     for lang, d in LOCALES.items():
         assert not [k for k in used | bot if not d.get(k)], lang
     html = (ROOT / "app/webapp/static/index.html").read_text(encoding="utf-8")
-    assert "?v=25" not in html and html.count("?v=26") >= 40
+    versions = set(re.findall(r"\?v=(\d+)", html))
+    assert len(versions) == 1 and int(versions.pop()) >= 26 and html.count("?v=") >= 40  # one bumped version for all
     support = (ROOT / "app/webapp/static/support.js").read_text(encoding="utf-8")
     assert "attendance:" in support and "openAttendance" in js

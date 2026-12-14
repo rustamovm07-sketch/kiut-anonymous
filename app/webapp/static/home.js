@@ -93,7 +93,7 @@
     if (!u || !u.staff || !K.can('stats')) { badge.hidden = true; return; }
     try {
       const c = await api('/api/admin/counts');
-      const n = (c.pending || 0) + (c.reports || 0) + (c.support || 0) + (c.voice || 0) + (c.events || 0);
+      const n = (c.pending || 0) + (c.reports || 0) + (c.support || 0) + (c.voice || 0) + (c.events || 0) + (c.quests || 0);
       badge.textContent = n > 99 ? '99+' : String(n);
       badge.hidden = n === 0;
     } catch (_) { badge.hidden = true; }

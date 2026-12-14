@@ -35,7 +35,9 @@ STORY_SIDE = 1280
 STORY_HOURS = 24
 CAPTION_MAX = 200
 CHAT_SIDE = 1600
-FOLDERS = ("photos", "stories", "chat", "market")  # v9: chat photos / voice (1-5 days); v22.1: listing photos
+# v9: chat photos / voice (1-5 days); v22.1: listing photos; v23: quest screenshots (admins only, removed after review)
+FOLDERS = ("photos", "stories", "chat", "market", "proofs")
+PRIVATE_FOLDERS = ("chat", "proofs")
 # file extension -> content type served by /media
 MEDIA_TYPES = {
     ".jpg": "image/jpeg", ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".webm": "audio/webm",
@@ -368,3 +370,8 @@ async def delete_user_media(session: AsyncSession, settings: Settings, user_id: 
     for name in (await session.execute(select(MarketListing.photo).where(
             MarketListing.user_id == user_id, MarketListing.photo.is_not(None)))).scalars():
         delete_file(settings, "market", name)
+    from app.database.models import QuestClaim  # v23: quest screenshots waiting for review
+
+    for name in (await session.execute(select(QuestClaim.proof).where(
+            QuestClaim.user_id == user_id, QuestClaim.proof.is_not(None)))).scalars():
+        delete_file(settings, "proofs", name)

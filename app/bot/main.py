@@ -75,7 +75,7 @@ async def setup_bot_ui(bot: Bot, settings: Settings) -> None:
     def commands(lang: str) -> list[BotCommand]:
         return [
             BotCommand(command=name, description=t(lang, f"cmd_{name}"))
-            for name in ("start", "today", "week", "deadlines", "attendance", "news", "events", "help", "faq", "contact",
+            for name in ("start", "bonus", "today", "week", "deadlines", "attendance", "news", "events", "help", "faq", "contact",
                          "settings", "about", "rules", "privacy")
         ]
 
@@ -151,6 +151,11 @@ async def maintenance_loop(
                     # v8: streak reminders in the evening, best posts to the public channel.
                     await engagement.streak_reminders(notifier, session_factory, settings)
                     await engagement.channel_autopost(notifier.bot, session_factory, settings)
+                    # v23: the daily "bonus quests are waiting" message (in the background, paced)
+                    task = asyncio.create_task(engagement.quest_reminders(notifier, session_factory, settings),
+                                               name="quest-reminders")
+                    _BACKGROUND.add(task)
+                    task.add_done_callback(_BACKGROUND.discard)
                     if not announced:
                         announced = True
                         # Runs in the background: thousands of messages must not block the loop.

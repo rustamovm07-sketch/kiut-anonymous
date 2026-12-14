@@ -457,7 +457,8 @@ def test_admin_trends_counts_and_user_history(api):
 
     assert client.get("/api/admin/counts", headers=H(2)).status_code == 403
     # v21 adds the campus queues (new Student Voice cases, proposed events)
-    assert client.get("/api/admin/counts", headers=H(ADMIN)).json() == {"pending": 1, "reports": 1, "support": 0, "voice": 0, "events": 0}
+    assert client.get("/api/admin/counts", headers=H(ADMIN)).json() == {"pending": 1, "reports": 1, "support": 0, "voice": 0, "events": 0,
+                                                                             "quests": 0}  # v23: admins see quest screenshots
 
     t = client.get("/api/admin/trends", headers=H(ADMIN)).json()
     assert len(t["days"]) == 14 and set(t["series"]) == {"users", "posts", "chats", "reports"}

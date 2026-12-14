@@ -74,6 +74,7 @@ _MODERATOR_PERMS = frozenset({
 _ADMIN_PERMS = _MODERATOR_PERMS | {
     "ban_perm", "roles", "broadcast", "ads", "logs", "payments", "points", "announce", "cleanup",
     "chats",  # v23: admins only (see above)
+    "quests",  # v23: bonus quests and their rewards (points / Premium / gifts) - admins only
 }
 PERMISSIONS = {
     ROLE_USER: frozenset(), ROLE_MODERATOR: _MODERATOR_PERMS, ROLE_ADMIN: _ADMIN_PERMS,

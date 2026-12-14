@@ -129,6 +129,10 @@ def build(deps: Deps) -> APIRouter:
         # v21: waiting campus work (new Student Voice cases, proposed events)
         result["voice"] = await voice_service.count_open(session)
         result["events"] = await events_service.count_pending(session)
+        if admin_service.can(user, deps.settings, "quests"):  # v23: quest screenshots to review
+            from app.services import quest_service
+
+            result["quests"] = await quest_service.pending_count(session)
         return result
 
     # ---------------------------------------------------------- support inbox (v7)

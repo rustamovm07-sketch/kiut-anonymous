@@ -222,6 +222,36 @@ async def planner_reminders(notifier, sf: async_sessionmaker[AsyncSession]) -> i
     return len(classes) + len(tasks) + len(digests)
 
 
+_QUEST_RUNNING = False
+
+
+async def quest_reminders(notifier, sf: async_sessionmaker[AsyncSession], settings: Settings) -> int:
+    """v23: once a day after the admin's hour - "N bonus quests are waiting (+points / Premium)".
+
+    Only people with quests still to do; each message has a "do not remind me" button; the
+    "system" notification switch is respected; paced like the other mass messages."""
+    global _QUEST_RUNNING
+    from app.services import quest_service
+
+    if _QUEST_RUNNING:  # the previous wave is still being sent
+        return 0
+    _QUEST_RUNNING = True
+    try:
+        async with sf() as session:
+            due = await quest_service.due_reminders(session)
+        gap = 1 / max(1, settings.broadcast_rate_per_second)
+        for uid, n, points, days in due:
+            variant = ("p" if points else "") + ("d" if days else "") or "g"
+            await notifier.send_now(uid, f"notify_quests_{variant}", n=n, points=f"{points:,}".replace(",", " "),
+                                    days=days, quest_buttons=True)
+            await asyncio.sleep(gap)
+        if due:
+            logger.info("quest reminders sent to %s users", len(due))
+        return len(due)
+    finally:
+        _QUEST_RUNNING = False
+
+
 async def event_reminders(notifier, sf: async_sessionmaker[AsyncSession]) -> int:
     """v21: one reminder per registered person, about 3 hours before an event starts
     (respects the "system" notification switch)."""

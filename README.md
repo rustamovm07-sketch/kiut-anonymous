@@ -22,6 +22,14 @@ Arxitektura, DB sxemasi va xavfsizlik tahlili: [docs/ARCHITECTURE.md](docs/ARCHI
 | 12. v10.5: do'stlar bilan 2–4 kishilik guruhlar (yaratish — Premium), chatlarni va xabarlarni tanlab o'chirish, mikrofon ruxsati bir marta | ✅ tayyor (`alembic upgrade head` — migratsiya 0012) |
 | 13. v17: Stars do'koni (Plus … VIP+ tariflari, ballar, boost/spin, stikerlar, sovg'alar), stikerlar, ball tikib o'ynash, xodimlar istalgan odamga yozadi, admin tozalash vositalari, tiniqroq ovoz | ✅ tayyor (`alembic upgrade head` — migratsiya 0013) |
 
+## v23 — davomat, imtihon sanog'i, bonus vazifalar (migratsiya 0017, 0018)
+
+- **Davomat** (`planner_service.attendance`, Kampus → Talaba kundaligi → Davomat, bot `/attendance` · `/davomat`): boshlangan darsni bir bosishda belgilash (qatnashdim / qoldirdim / sababli), fanlar bo'yicha qoldirilgan ulush va ogohlantirish chegarasi (10–30%, o'chirish mumkin), oxirgi 2 haftadagi belgilanmagan darslar. Faqat egasiga ko'rinadi; rasmiy davomat emas.
+- **Yaqin imtihon**: eng yaqin imtihon/oraliq/yakuniy (60 kun ichida) — kundalik va "Bugun" kartasida kunlar soni, botdagi `/today` da ham.
+- **Bot**: bosh menyuda Bugun · Hafta · Muddatlar · Davomat; `/week` (`/hafta`) — shu haftaning jadvali, `/deadlines` (`/vazifalar`) — ochiq muddatlar "✅" tugmalari bilan.
+- **🎁 Bonus vazifalar** (`quest_service`, `quests.js`, bot `/bonus`): admin panel → «Vazifalar»da kanal / Instagram / storis / havola vazifalari va mukofoti (point, Premium kunlari, sovg'a). Telegram kanal obunasini bot o'zi tekshiradi (bot kanalda **admin** bo'lishi kerak); Instagram va storis — skrinshot, admin tasdiqlaydi yoki sabab bilan rad etadi (skrinshot ko'rib chiqilgach o'chiriladi). Har mukofot bir marta. Kunlik eslatma faqat vazifasi qolganlarga, admin tanlagan soatda; "🔕 Eslatmasin" tugmasi va tizim bildirishnomasi sozlamasi hurmat qilinadi.
+- **Audit**: moderatorlar endi chatlarni ocha olmaydi (faqat adminlar; maxfiylik matni yangilandi), qayta ishga tushishdagi uvicorn xato izi tuzatildi, bot yordam matnida kundalik va kampus buyruqlari.
+
 ## v22 — rasmiy KIUT ko'rinishi, Talaba kundaligi, yangi bot menyusi va xodimlar paneli (migratsiya 0015)
 
 - **Rasmiy ko'rinish** (`kiut.css`, `app.js`): kiut.uz ranglari (ko'k `#0096DB`, to'q ko'k, oltin). Minimal dizaynda **kunduzgi/tungi rejim**: «Avto» (Telegram mavzusiga moslashadi), «Kunduzgi», «Tungi» — Sozlamalar → Mavzu. Shisha va AMOLED doim tungi.
