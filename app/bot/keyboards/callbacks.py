@@ -55,10 +55,19 @@ class PanelCB(CallbackData, prefix="pn"):
 
 
 class PlannerCB(CallbackData, prefix="pl"):
-    """v22.1 under a deadline reminder: done (item = task id)."""
+    """v22.1 under a deadline reminder: done (item = task id).
+    v23 /deadlines list: ldone (item = task id, the list is redrawn)."""
 
     action: str
     item: int = 0
+
+
+class AttendCB(CallbackData, prefix="at"):
+    """v23 /attendance: mark a class (entry = timetable row, day = YYYY-MM-DD, s = p | a | e)."""
+
+    entry: int
+    day: str
+    s: str
 
 
 class GroupSettingsCB(CallbackData, prefix="gs"):

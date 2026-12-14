@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import Boolean, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.base import Base, BigIntPK, UTCDateTime, utcnow
@@ -18,6 +18,8 @@ CLASS_KINDS = ("lecture", "seminar", "lab", "practice", "other")
 WEEK_PARITY = ("all", "odd", "even")
 TASK_KINDS = ("assignment", "exam", "midterm", "final", "quiz", "project", "other")
 REMINDER_CHOICES = (0, 10, 15, 30, 60)  # minutes before a class (0 = off)
+ATTENDANCE_STATUSES = ("present", "absent", "excused")  # "excused" = missed with a reason (not counted)
+ABSENCE_LIMITS = (0, 10, 15, 20, 25, 30)  # warn at this share of missed classes, % (0 = off)
 
 
 class TimetableEntry(Base):
@@ -72,4 +74,25 @@ class PlannerPrefs(Base):
     digest_sent: Mapped[str | None] = mapped_column(String(10))  # Tashkent date of the last morning message
     # A code the owner can give classmates to copy the timetable (no names or ids are shown).
     share_code: Mapped[str | None] = mapped_column(String(12), unique=True)
+    # v23 attendance: warn when the missed share of a subject reaches this % (0 = off)
+    absence_limit: Mapped[int] = mapped_column(Integer, default=25, server_default="25")
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
+
+
+class AttendanceMark(Base):
+    """v23: "was I at this class?" - one mark per class slot (subject + Tashkent date + start).
+
+    Keyed by the subject, not by the timetable row: a class can be edited or deleted later and
+    its marks still count for the subject. Private to the owner like the rest of the planner."""
+
+    __tablename__ = "attendance_marks"
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    subject: Mapped[str] = mapped_column(String(80))
+    day: Mapped[str] = mapped_column(String(10))  # Tashkent date "YYYY-MM-DD"
+    starts: Mapped[str] = mapped_column(String(5))
+    status: Mapped[str] = mapped_column(String(8))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+    __table_args__ = (UniqueConstraint("user_id", "day", "starts", "subject", name="uq_attendance_slot"),)

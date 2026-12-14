@@ -75,8 +75,8 @@ async def setup_bot_ui(bot: Bot, settings: Settings) -> None:
     def commands(lang: str) -> list[BotCommand]:
         return [
             BotCommand(command=name, description=t(lang, f"cmd_{name}"))
-            for name in ("start", "today", "news", "events", "help", "faq", "contact", "settings", "about", "rules",
-                         "privacy")
+            for name in ("start", "today", "week", "deadlines", "attendance", "news", "events", "help", "faq", "contact",
+                         "settings", "about", "rules", "privacy")
         ]
 
     def group_commands(lang: str) -> list[BotCommand]:
@@ -242,6 +242,7 @@ async def run_bot(settings: Settings) -> None:
             ws_max_size=5 * 1024 * 1024,  # v6: a 5-minute Premium voice message is ~3.3 MB in base64
             ws_ping_interval=20,
             ws_ping_timeout=20,
+            timeout_graceful_shutdown=5,  # open WebSockets do not hold a restart for long
         )
     )
 
@@ -265,8 +266,14 @@ async def run_bot(settings: Settings) -> None:
         server.should_exit = True
         with contextlib.suppress(Exception):
             await dp.stop_polling()
+        # v23: let uvicorn finish its own shutdown (lifespan "shutdown", open sockets) instead of
+        # cancelling it mid-way - cancelling printed a CancelledError traceback on every restart.
+        web = tasks[0]
+        with contextlib.suppress(Exception, asyncio.TimeoutError):
+            await asyncio.wait({web}, timeout=8)
         for task in tasks:
-            task.cancel()
+            if not task.done():
+                task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
         await hub.shutdown()
         with contextlib.suppress(Exception):

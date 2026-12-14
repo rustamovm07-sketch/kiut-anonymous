@@ -334,6 +334,14 @@ def build(deps: Deps) -> APIRouter:
     async def planner_prefs(body: dict, user: User = Depends(deps.member), session: AsyncSession = Depends(deps.session)):
         return {"prefs": planner_service.prefs_card(await planner_service.set_prefs(session, user, body))}
 
+    @router.get("/planner/attendance")  # v23: attendance per subject + classes waiting for a mark
+    async def planner_attendance(user: User = Depends(deps.member), session: AsyncSession = Depends(deps.session)):
+        return await planner_service.attendance(session, user)
+
+    @router.post("/planner/attendance")
+    async def planner_attendance_mark(body: dict, user: User = Depends(deps.member), session: AsyncSession = Depends(deps.session)):
+        return {"status": await planner_service.mark_attendance(session, user, body)}
+
     @router.post("/planner/classes")
     async def planner_class_add(body: dict, user: User = Depends(deps.member), session: AsyncSession = Depends(deps.session)):
         return {"class": planner_service.class_card(await planner_service.add_class(session, user, body))}

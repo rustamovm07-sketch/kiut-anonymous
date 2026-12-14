@@ -63,16 +63,17 @@ ROLES = (ROLE_USER, ROLE_MODERATOR, ROLE_ADMIN, ROLE_ORGANIZER, ROLE_UNIVERSITY,
 _MODERATOR_PERMS = frozenset({
     "stats", "moderate", "reports", "users", "ban", "message", "support", "identity", "growth",
     "design",  # v10: put a person on the light "minimal" design
-    # v17 (asked by the owner): moderators too may open any chat (history, live view), write into
-    # it as the administration, open a chat with anyone, end chats - and give paid tiers (VIP...).
-    # Every use is written to admin_logs.
-    "chats", "premium",
+    # v17 gave moderators the chat archive too; v23 (the owner's decision) takes it back: only
+    # admins may open chats (history, live view, writing into them, ending them). Moderators
+    # still give paid tiers (VIP...). Every use is written to admin_logs.
+    "premium",
     # v21 campus: Student Voice cases and statistics, events, market / study moderation, news
     "voice", "voice_stats", "events", "market", "study", "news",
 })
 # v17 "cleanup": empty the server caches and delete stored photos / voice messages.
 _ADMIN_PERMS = _MODERATOR_PERMS | {
     "ban_perm", "roles", "broadcast", "ads", "logs", "payments", "points", "announce", "cleanup",
+    "chats",  # v23: admins only (see above)
 }
 PERMISSIONS = {
     ROLE_USER: frozenset(), ROLE_MODERATOR: _MODERATOR_PERMS, ROLE_ADMIN: _ADMIN_PERMS,

@@ -181,6 +181,15 @@
       line.appendChild(el('small', 'pl-due pl-due--' + due.cls, due.text));
       card.appendChild(line);
     }
+    if (today && today.exam && (!tasks.length || tasks[0].id !== today.exam.id)) {
+      const ex = today.exam;
+      const line = el('div', 'pl-today__task');
+      line.appendChild(icon('chart'));
+      line.appendChild(el('span', null, ex.title));
+      line.appendChild(el('small', 'pl-due pl-due--' + (ex.in_days <= 3 ? 'warn' : 'ok'),
+        ex.in_days <= 0 ? S('app_pl_today') : S('app_exam_in', { n: ex.in_days })));
+      card.appendChild(line);
+    }
     card.addEventListener('click', () => { haptic('light'); open(); });
     return card;
   }
@@ -197,8 +206,27 @@
       body.appendChild(sectionTitle(S('app_pl_today')));
       const todayBox = el('div', 'pl-card pl-list');
       const classes = d.today.classes;
-      if (classes.length) classes.forEach((c) => todayBox.appendChild(classRow(c, false)));
-      else todayBox.appendChild(el('p', 'pl-today__empty', S(d.classes.length ? 'app_pl_today_free' : 'app_pl_today_setup')));
+      classes.forEach((c) => {
+        const row = classRow(c, false);
+        // v23: a started class can be marked right here (was there / missed / with a reason)
+        if (c.state === 'now' || c.state === 'done') {
+          const place = () => {
+            const btns = markButtons(c.mark || null, async (status) => {
+              try {
+                await markClass(c.id, d.today.date, status);
+                c.mark = status;
+                if (status) toast(S('app_att_saved_' + status), 'success');
+                btns.replaceWith(place());
+              } catch (err) { ui.showError(err); }
+            });
+            return btns;
+          };
+          row.classList.add('pl-class--markable');
+          row.appendChild(place());
+        }
+        todayBox.appendChild(row);
+      });
+      if (!classes.length) todayBox.appendChild(el('p', 'pl-today__empty', S(d.classes.length ? 'app_pl_today_free' : 'app_pl_today_setup')));
       if (d.today.upcoming) todayBox.appendChild(upcomingLine(d.today.upcoming));
       if (!d.classes.length) {
         // first visit: two quick ways to fill the timetable
@@ -208,10 +236,13 @@
         todayBox.appendChild(start);
       }
       body.appendChild(todayBox);
+      if (d.today.exam) body.appendChild(examCard(d.today.exam));
 
+      const att = d.attendance || {};
       const tools = el('div', 'pl-tools');
       [['calendar', 'app_pl_timetable', 'app_pl_timetable_sub', openTimetable, d.classes.length],
         ['bell', 'app_pl_tasks', 'app_pl_tasks_sub', openTasks, d.tasks.filter((t) => !t.done).length],
+        ['check', 'app_att_title', att.warn ? 'app_att_tile_warn' : 'app_att_tile_sub', openAttendance, att.pending || null],
         ['chart', 'app_pl_gpa', 'app_pl_gpa_sub', openGpa, null],
         ['link', 'app_pl_links', 'app_pl_links_sub', openLinks, null]].forEach(([ic, title, sub, fn, n]) => {
         const b = el('button', 'pl-tool');
@@ -502,6 +533,131 @@
     });
   }
 
+  /* --------------------------------------------------------- v23 attendance */
+
+  const ATT = [['present', 'check', 'app_att_present'], ['absent', 'close', 'app_att_absent'], ['excused', 'info', 'app_att_excused']];
+
+  // Three small buttons: was there / missed / missed with a reason (tap the active one to clear).
+  function markButtons(current, onPick) {
+    const box = el('div', 'pl-att-btns');
+    ATT.forEach(([status, ic, label]) => {
+      const b = el('button', 'pl-att-btn pl-att-btn--' + status + (current === status ? ' is-on' : ''));
+      b.type = 'button';
+      b.setAttribute('aria-label', S(label));
+      b.title = S(label);
+      b.appendChild(icon(ic));
+      b.addEventListener('click', (e) => { e.stopPropagation(); haptic('select'); onPick(current === status ? null : status); });
+      box.appendChild(b);
+    });
+    return box;
+  }
+
+  async function markClass(entryId, day, status) {
+    await api('/api/planner/attendance', { entry_id: entryId, day, status });
+  }
+
+  function attendanceBar(s) {
+    const bar = el('div', 'pl-att-bar');
+    // the missed share of the subject, coloured by the warning level (green / amber / red)
+    const fill = el('span', 'pl-att-bar__fill pl-att-bar__fill--' + s.level);
+    fill.style.width = (s.absent ? Math.max(4, s.absent_share) : 0) + '%';
+    bar.appendChild(fill);
+    return bar;
+  }
+
+  function openAttendance() {
+    K.openPage('✅ ' + S('app_att_title'), async (body) => {
+      body.appendChild(ui.skeleton(3));
+      let d;
+      async function load() {
+        d = await api('/api/planner/attendance');
+        paint();
+      }
+      function paint() {
+        body.textContent = '';
+        body.appendChild(el('p', 'fine cp-note', S('app_att_note')));
+        if (!d.subjects.length) {
+          body.appendChild(ui.empty('calendar', S('app_att_empty'), S('app_att_empty_sub'),
+            ui.button(S('app_pl_add_class'), 'btn--primary btn--sm', () => classForm({}, load), 'plus')));
+          return;
+        }
+        // totals
+        const sum = d.summary;
+        const counted = sum.present + sum.absent;
+        const totals = el('div', 'pl-card pl-att-sum');
+        [[sum.present, 'app_att_present'], [sum.absent, 'app_att_absent'], [sum.excused, 'app_att_excused'],
+          [counted ? Math.round(sum.present * 100 / counted) + '%' : '—', 'app_att_rate']].forEach(([n, key]) => {
+          const cell = el('div', 'pl-att-sum__cell');
+          cell.append(el('b', null, String(n)), el('small', null, S(key)));
+          totals.appendChild(cell);
+        });
+        body.appendChild(totals);
+
+        // classes waiting for a mark
+        if (d.pending.length) {
+          body.appendChild(sectionTitle(S('app_att_pending') + ' · ' + d.pending_total));
+          const list = el('div', 'pl-card pl-list');
+          d.pending.forEach((c) => {
+            const row = el('div', 'pl-att-row');
+            const main = el('div', 'pl-att-row__main');
+            main.appendChild(el('b', null, c.subject));
+            main.appendChild(el('small', null, (c.today ? S('app_pl_today') : dayShort(c.weekday) + ' ' + c.day.slice(8, 10) + '.' + c.day.slice(5, 7))
+              + ' · ' + c.starts + '–' + c.ends + ' · ' + S('app_pl_kind_' + c.kind)));
+            row.append(main, markButtons(null, async (status) => {
+              if (!status) return;
+              try { await markClass(c.entry_id, c.day, status); toast(S('app_att_saved_' + status), 'success'); await load(); planner.data = null; }
+              catch (err) { ui.showError(err); }
+            }));
+            list.appendChild(row);
+          });
+          body.appendChild(list);
+        } else {
+          body.appendChild(el('p', 'pl-att-done', S('app_att_all_marked')));
+        }
+
+        // per subject
+        body.appendChild(sectionTitle(S('app_att_subjects')));
+        const subjects = el('div', 'pl-card pl-list');
+        d.subjects.forEach((s) => {
+          const row = el('div', 'pl-att-subject pl-att-subject--' + s.level);
+          const head = el('div', 'pl-att-subject__head');
+          head.appendChild(el('b', null, s.subject));
+          head.appendChild(el('span', 'pl-att-share pl-att-share--' + s.level,
+            s.present + s.absent ? S('app_att_missed_share', { n: s.absent_share }) : S('app_att_no_marks')));
+          row.appendChild(head);
+          row.appendChild(attendanceBar(s));
+          row.appendChild(el('small', 'muted', S('app_att_counts', { present: s.present, absent: s.absent, excused: s.excused })));
+          if (s.level !== 'ok') row.appendChild(el('small', 'pl-att-warn', S('app_att_warn_' + s.level, { n: d.limit })));
+          subjects.appendChild(row);
+        });
+        body.appendChild(subjects);
+
+        // warning limit
+        const box = el('div', 'pl-card pl-remind');
+        box.appendChild(el('b', null, S('app_att_limit')));
+        box.appendChild(el('small', 'muted', S('app_att_limit_sub')));
+        box.appendChild(ui.segmented(d.limits.map((n) => [String(n), n ? n + '%' : S('app_pl_off')]), String(d.limit), async (v) => {
+          try { await api('/api/planner/prefs', { absence_limit: parseInt(v, 10) }); toast(S('app_saved'), 'success'); await load(); }
+          catch (err) { ui.showError(err); }
+        }, 'pl-seg'));
+        body.appendChild(box);
+      }
+      try { await load(); } catch (err) { body.textContent = ''; ui.showError(err); }
+    });
+  }
+
+  // v23: "Exam in 5 days" - the nearest exam / midterm / final (from today.exam).
+  function examCard(exam) {
+    const card = el('div', 'pl-exam' + (exam.in_days <= 3 ? ' is-soon' : ''));
+    const n = el('div', 'pl-exam__n');
+    n.append(el('b', null, exam.in_days <= 0 ? '!' : String(exam.in_days)), el('small', null, exam.in_days <= 0 ? S('app_pl_today') : S('app_exam_days')));
+    const txt = el('div', 'pl-exam__text');
+    txt.append(el('small', null, S('app_pl_task_' + exam.kind)), el('b', null, exam.title));
+    if (exam.subject) txt.appendChild(el('small', 'muted', exam.subject));
+    card.append(n, txt);
+    return card;
+  }
+
   /* ---------------------------------------------------------- deadlines */
 
   function openTasks() {
@@ -751,6 +907,6 @@
     });
   }
 
-  K.planner = { open, openTimetable, openTasks, openGpa, openLinks, openShare, openImport, todayCard, reset() { planner.data = null; } };
+  K.planner = { open, openTimetable, openTasks, openAttendance, openGpa, openLinks, openShare, openImport, todayCard, reset() { planner.data = null; } };
   K.hooks.lang.push(() => { planner.data = null; });
 })();

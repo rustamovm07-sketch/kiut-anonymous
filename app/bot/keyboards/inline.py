@@ -2,6 +2,7 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
 from app.bot.keyboards.callbacks import (
     AdminReportCB,
+    AttendCB,
     ContactCB,
     GroupAnonCB,
     GroupSettingsCB,
@@ -56,11 +57,12 @@ def main_menu(lang: str, url: str, staff: bool = False) -> InlineKeyboardMarkup:
     rows: list[list[InlineKeyboardButton]] = []
     if url:
         rows.append([_web(t(lang, "btn_open_app"), url)])
-    rows.append([_menu(t(lang, "btn_today"), "today"),
-                 _web(t(lang, "btn_timetable"), url, "timetable") if url else _menu(t(lang, "btn_help"), "help")])
+    # v23: the whole student day right in the bot (no app needed): today, week, deadlines, attendance
+    rows.append([_menu(t(lang, "btn_today"), "today"), _menu(t(lang, "btn_week"), "week")])
+    rows.append([_menu(t(lang, "btn_deadlines"), "deadlines"), _menu(t(lang, "btn_attendance"), "attendance")])
     rows.append([_menu(t(lang, "btn_news"), "news"), _menu(t(lang, "btn_events"), "events")])
     if url:
-        rows.append([_web(t(lang, "btn_voice"), url, "voice"), _web(t(lang, "btn_deadlines"), url, "deadlines")])
+        rows.append([_web(t(lang, "btn_voice"), url, "voice"), _web(t(lang, "btn_timetable"), url, "timetable")])
     rows.append([_menu(t(lang, "btn_help"), "help"), _menu(t(lang, "btn_settings"), "settings")])
     rows.append([_menu(t(lang, "btn_contact"), "contact"), _menu(t(lang, "btn_about"), "about")])
     if staff:
@@ -84,6 +86,36 @@ def campus_menu(lang: str, url: str, go: str, refresh: str) -> InlineKeyboardMar
     if url:
         rows.append([_web(t(lang, "btn_open_in_app"), url, go)])
     rows.append([_menu(t(lang, "btn_refresh"), refresh), _menu(t(lang, "btn_back"), "home")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def _short(text: str, limit: int = 22) -> str:
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def tasks_list(lang: str, url: str, tasks: list[dict]) -> InlineKeyboardMarkup:
+    """v23 /deadlines: a "✅" button per open task (the list is redrawn), then the app and back."""
+    rows = [[InlineKeyboardButton(text=f"✅ {_short(task['title'], 30)}",
+                                  callback_data=PlannerCB(action="ldone", item=task["id"]).pack())] for task in tasks]
+    if url:
+        rows.append([_web(t(lang, "btn_open_in_app"), url, "deadlines")])
+    rows.append([_menu(t(lang, "btn_refresh"), "deadlines"), _menu(t(lang, "btn_back"), "home")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def attendance_menu(lang: str, url: str, pending: list[dict]) -> InlineKeyboardMarkup:
+    """v23 /attendance: for each class waiting for a mark - "✅ 08:30 Math" (was there) and "❌" (missed)."""
+    rows = []
+    for c in pending:
+        day = c["day"]
+        rows.append([
+            InlineKeyboardButton(text=f"✅ {c['starts']} {_short(c['subject'])}",
+                                 callback_data=AttendCB(entry=c["entry_id"], day=day, s="p").pack()),
+            InlineKeyboardButton(text="❌", callback_data=AttendCB(entry=c["entry_id"], day=day, s="a").pack()),
+        ])
+    if url:
+        rows.append([_web(t(lang, "btn_open_in_app"), url, "attendance")])
+    rows.append([_menu(t(lang, "btn_refresh"), "attendance"), _menu(t(lang, "btn_back"), "home")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 

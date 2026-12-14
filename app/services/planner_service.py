@@ -19,10 +19,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.text import TASHKENT_TZ, clean_text
 from app.database.base import utcnow
 from app.database.models import (
+    ABSENCE_LIMITS,
+    ATTENDANCE_STATUSES,
     CLASS_KINDS,
     REMINDER_CHOICES,
     TASK_KINDS,
     WEEK_PARITY,
+    AttendanceMark,
     PlannerPrefs,
     PlannerTask,
     TimetableEntry,
@@ -114,7 +117,13 @@ async def prefs(session: AsyncSession, user: User) -> PlannerPrefs:
 def prefs_card(p: PlannerPrefs) -> dict:
     return {"class_reminder": p.class_reminder, "task_reminders": p.task_reminders,
             "morning_digest": bool(p.morning_digest), "week_flip": bool(p.week_flip),
-            "shared": bool(p.share_code), "choices": list(REMINDER_CHOICES)}
+            "shared": bool(p.share_code), "choices": list(REMINDER_CHOICES),
+            "absence_limit": _limit_of(p), "absence_limits": list(ABSENCE_LIMITS)}
+
+
+def _limit_of(p: PlannerPrefs | None) -> int:
+    value = p.absence_limit if p is not None else None
+    return int(value) if value in ABSENCE_LIMITS else 25
 
 
 async def _flip_of(session: AsyncSession, user: User) -> bool:
@@ -133,6 +142,11 @@ async def set_prefs(session: AsyncSession, user: User, data: dict) -> PlannerPre
         p.task_reminders = bool(data.get("task_reminders"))
     if "morning_digest" in data:
         p.morning_digest = bool(data.get("morning_digest"))
+    if "absence_limit" in data:
+        value = data.get("absence_limit")
+        if value not in ABSENCE_LIMITS or isinstance(value, bool):
+            raise ServiceError("invalid", 400)
+        p.absence_limit = int(value)
     if "this_week" in data:
         # "This week is odd / even" - store whether the ISO parity has to be swapped.
         week = data.get("this_week")
@@ -320,10 +334,12 @@ async def today(session: AsyncSession, user: User, now: datetime | None = None) 
     flip = await _flip_of(session, user)
     every = await classes(session, user)
     todays = [e for e in every if happens_on(e, day, flip)]
+    marks = await _marks_on(session, user, [day.isoformat()]) if todays else {}
     items = []
     next_marked = False
     for e in todays:
         card = class_card(e)
+        card["mark"] = marks.get((day.isoformat(), e.starts, e.subject))
         if _minutes(e.starts) <= minute < _minutes(e.ends):
             card["state"] = "now"
         elif _minutes(e.starts) > minute and not next_marked:
@@ -349,7 +365,27 @@ async def today(session: AsyncSession, user: User, now: datetime | None = None) 
                             "count": sum(1 for e in every if happens_on(e, other, flip)), "first": class_card(first)}
                 break
     return {"date": day.isoformat(), "weekday": day.weekday(), "parity": parity_of(day, flip), "has_classes": bool(every),
-            "classes": items, "upcoming": upcoming, "tasks": [task_card(t) for t in open_tasks]}
+            "classes": items, "upcoming": upcoming, "tasks": [task_card(t) for t in open_tasks],
+            "exam": await next_exam(session, user, now)}
+
+
+EXAM_KINDS = ("exam", "midterm", "final")
+EXAM_HORIZON = timedelta(days=60)
+
+
+async def next_exam(session: AsyncSession, user: User, now: datetime | None = None) -> dict | None:
+    """v23: the nearest open exam (exam / midterm / final) in the next 60 days, with a day count."""
+    moment = now or utcnow()
+    task = (await session.execute(
+        select(PlannerTask).where(PlannerTask.user_id == user.id, PlannerTask.done.is_(False),
+                                  PlannerTask.kind.in_(EXAM_KINDS), PlannerTask.due_at >= moment,
+                                  PlannerTask.due_at <= moment + EXAM_HORIZON)
+        .order_by(PlannerTask.due_at).limit(1)
+    )).scalar_one_or_none()
+    if task is None:
+        return None
+    days = (now_local(task.due_at).date() - now_local(moment).date()).days
+    return {**task_card(task), "in_days": days}
 
 
 async def overview(session: AsyncSession, user: User) -> dict:
@@ -359,10 +395,122 @@ async def overview(session: AsyncSession, user: User) -> dict:
         "tasks": [task_card(t) for t in await tasks(session, user)],
         "prefs": prefs_card(p),
         "today": await today(session, user),
+        "attendance": await _attendance_badge(session, user),
         "options": {"class_kinds": list(CLASS_KINDS), "task_kinds": list(TASK_KINDS), "parity": list(WEEK_PARITY)},
     }
     await session.commit()  # the default preferences row, on the first visit
     return data
+
+
+# ------------------------------------------------------------------ v23 attendance
+
+ATTENDANCE_BACK_DAYS = 30  # a class can be marked up to this many days later
+PENDING_DAYS = 14  # unmarked classes of the last two weeks are offered for marking
+PENDING_LIMIT = 30
+
+
+def _day(value: object) -> date:
+    try:
+        return date.fromisoformat(str(value or ""))
+    except ValueError:
+        raise ServiceError("att_bad_day", 400) from None
+
+
+async def _marks_on(session: AsyncSession, user: User, days: list[str]) -> dict[tuple[str, str, str], str]:
+    rows = (await session.execute(
+        select(AttendanceMark).where(AttendanceMark.user_id == user.id, AttendanceMark.day.in_(days))
+    )).scalars()
+    return {(m.day, m.starts, m.subject): m.status for m in rows}
+
+
+async def mark_attendance(session: AsyncSession, user: User, data: dict, now: datetime | None = None) -> str | None:
+    """Mark one class of the timetable on a day: present / absent / excused, or None to clear.
+
+    Only a day when that class really happens (weekday + odd / even week), not in the future and
+    at most 30 days back; today's class only once it has started."""
+    entry = await _own_class(session, user, data.get("entry_id") if isinstance(data.get("entry_id"), int) else 0)
+    status = data.get("status")
+    if status is not None and status not in ATTENDANCE_STATUSES:
+        raise ServiceError("invalid", 400)
+    local = now_local(now)
+    day = _day(data.get("day"))
+    if not local.date() - timedelta(days=ATTENDANCE_BACK_DAYS) <= day <= local.date():
+        raise ServiceError("att_bad_day", 400)
+    if not happens_on(entry, day, await _flip_of(session, user)):
+        raise ServiceError("att_no_class", 400)
+    if day == local.date() and local.hour * 60 + local.minute < _minutes(entry.starts):
+        raise ServiceError("att_not_started", 400)
+    row = (await session.execute(select(AttendanceMark).where(
+        AttendanceMark.user_id == user.id, AttendanceMark.day == day.isoformat(),
+        AttendanceMark.starts == entry.starts, AttendanceMark.subject == entry.subject))).scalar_one_or_none()
+    if status is None:
+        if row is not None:
+            await session.delete(row)
+    elif row is None:
+        session.add(AttendanceMark(user_id=user.id, subject=entry.subject, day=day.isoformat(),
+                                   starts=entry.starts, status=status))
+    else:
+        row.status = status
+    await session.commit()
+    return status
+
+
+def _subject_card(subject: str, counts: dict[str, int], limit: int) -> dict:
+    present, absent, excused = counts.get("present", 0), counts.get("absent", 0), counts.get("excused", 0)
+    counted = present + absent
+    share = round(absent * 100 / counted) if counted else 0
+    level = "ok"
+    if limit and counted and share >= limit:
+        level = "over"
+    elif limit and counted and share >= max(1, limit - 5):
+        level = "near"
+    return {"subject": subject, "present": present, "absent": absent, "excused": excused,
+            "total": counted + excused, "absent_share": share, "level": level}
+
+
+async def attendance(session: AsyncSession, user: User, now: datetime | None = None) -> dict:
+    """Per subject: present / missed / excused and the missed share (with a warning level), plus the
+    classes of the last two weeks that are not marked yet (newest first)."""
+    p = await session.get(PlannerPrefs, user.id)
+    limit = _limit_of(p)
+    rows = (await session.execute(
+        select(AttendanceMark.subject, AttendanceMark.status, func.count(AttendanceMark.id))
+        .where(AttendanceMark.user_id == user.id)
+        .group_by(AttendanceMark.subject, AttendanceMark.status)
+    )).all()
+    per: dict[str, dict[str, int]] = {}
+    for subject, status, n in rows:
+        per.setdefault(subject, {})[status] = int(n)
+    every = await classes(session, user)
+    for e in every:  # subjects of the timetable appear even before the first mark
+        per.setdefault(e.subject, {})
+    subjects = sorted((_subject_card(s, c, limit) for s, c in per.items()),
+                      key=lambda x: ({"over": 0, "near": 1, "ok": 2}[x["level"]], -x["absent_share"], x["subject"].lower()))
+
+    local = now_local(now)
+    flip = bool(p.week_flip) if p is not None else False
+    minute = local.hour * 60 + local.minute
+    days = [local.date() - timedelta(days=back) for back in range(PENDING_DAYS)]
+    marks = await _marks_on(session, user, [d.isoformat() for d in days]) if every else {}
+    pending = []
+    for d in days:
+        for e in reversed([e for e in every if happens_on(e, d, flip)]):
+            if d == local.date() and _minutes(e.starts) > minute:
+                continue  # not started yet
+            if (d.isoformat(), e.starts, e.subject) in marks:
+                continue
+            pending.append({"entry_id": e.id, "day": d.isoformat(), "weekday": d.weekday(), "starts": e.starts,
+                            "ends": e.ends, "subject": e.subject, "kind": e.kind, "today": d == local.date()})
+    summary = {"present": sum(s["present"] for s in subjects), "absent": sum(s["absent"] for s in subjects),
+               "excused": sum(s["excused"] for s in subjects)}
+    return {"limit": limit, "limits": list(ABSENCE_LIMITS), "subjects": subjects, "summary": summary,
+            "pending": pending[:PENDING_LIMIT], "pending_total": len(pending)}
+
+
+async def _attendance_badge(session: AsyncSession, user: User) -> dict:
+    """For the planner hub tile: how many classes wait for a mark, how many subjects need care."""
+    data = await attendance(session, user)
+    return {"pending": data["pending_total"], "warn": sum(1 for s in data["subjects"] if s["level"] != "ok")}
 
 
 # ------------------------------------------------------------------ sharing with classmates

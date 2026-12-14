@@ -17,7 +17,7 @@ from aiogram.types import CallbackQuery, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.keyboards import inline
-from app.bot.keyboards.callbacks import ContactCB, MenuCB, PlannerCB, SupportStaffCB
+from app.bot.keyboards.callbacks import AttendCB, ContactCB, MenuCB, PlannerCB, SupportStaffCB
 from app.core import release
 from app.core.config import get_settings
 from app.database.models import TICKET_KINDS, User
@@ -109,6 +109,10 @@ async def today_text(session: AsyncSession, user: User | None, lang: str) -> str
         first = up["first"]
         parts += ["", t(lang, "bot_today_next", day=day_name, n=up["count"], time=first["starts"],
                         subject=html.escape(first["subject"]))]
+    exam = data.get("exam")
+    if exam:  # v23: the nearest exam with a day count
+        key = "bot_exam_today" if exam["in_days"] <= 0 else "bot_exam_in"
+        parts += ["", t(lang, key, title=html.escape(exam["title"]), n=exam["in_days"])]
     if data["tasks"]:
         parts += ["", t(lang, "bot_today_tasks")]
         from datetime import datetime
@@ -122,6 +126,116 @@ async def today_text(session: AsyncSession, user: User | None, lang: str) -> str
 
 async def show_today(target: Message | CallbackQuery, lang: str, session: AsyncSession, user: User | None) -> None:
     await _show(target, await today_text(session, user, lang), inline.campus_menu(lang, _url(), "planner", "today"))
+
+
+def _ddmm(iso_day: str) -> str:
+    return f"{iso_day[8:10]}.{iso_day[5:7]}"
+
+
+async def week_text(session: AsyncSession, user: User | None, lang: str) -> str:
+    """v23 /week: this study week's timetable, day by day (odd / even classes of this week only)."""
+    from datetime import timedelta
+
+    from app.services import planner_service
+
+    if user is None:
+        return t(lang, "bot_need_start")
+    every = await planner_service.classes(session, user)
+    if not every:
+        return t(lang, "bot_today_setup")
+    flip = await planner_service._flip_of(session, user)
+    today = planner_service.now_local().date()
+    monday = today - timedelta(days=today.weekday())
+    parts = [t(lang, "bot_week_title", week=t(lang, f"app_pl_week_{planner_service.parity_of(today, flip)}")), ""]
+    for offset in range(7):
+        day = monday + timedelta(days=offset)
+        rows = [e for e in every if planner_service.happens_on(e, day, flip)]
+        if not rows:
+            continue
+        marker = " 👈" if day == today else ""
+        parts.append(f"<b>{t(lang, f'app_day_{day.weekday()}')}, {_ddmm(day.isoformat())}</b>{marker}")
+        for e in rows:
+            room = f" · {html.escape(e.room)}" if e.room else ""
+            parts.append(f"  {e.starts}–{e.ends} {html.escape(e.subject)} <i>({t(lang, 'app_pl_kind_' + e.kind)}{room})</i>")
+        parts.append("")
+    return "\n".join(parts).rstrip()
+
+
+async def show_week(target: Message | CallbackQuery, lang: str, session: AsyncSession, user: User | None) -> None:
+    await _show(target, await week_text(session, user, lang), inline.campus_menu(lang, _url(), "timetable", "week"))
+
+
+DEADLINES_IN_BOT = 8
+
+
+async def deadlines_view(session: AsyncSession, user: User | None, lang: str):
+    """v23 /deadlines: the open tasks (overdue first), each with a "done" button."""
+    from app.database.base import utcnow
+    from app.services import planner_service
+
+    if user is None:
+        return t(lang, "bot_need_start"), inline.back_menu(lang, _url())
+    open_tasks = [x for x in await planner_service.tasks(session, user) if not x.done][:DEADLINES_IN_BOT]
+    if not open_tasks:
+        return t(lang, "bot_deadlines_empty"), inline.tasks_list(lang, _url(), [])
+    now = utcnow()
+    parts = [t(lang, "bot_deadlines_title"), ""]
+    for task in open_tasks:
+        due = task.due_at
+        left = due - now
+        if left.total_seconds() < 0:
+            when = t(lang, "bot_due_overdue")
+        elif left.total_seconds() < 86400:
+            when = t(lang, "bot_due_hours", n=max(1, round(left.total_seconds() / 3600)))
+        else:
+            when = t(lang, "bot_due_days", n=-(-int(left.total_seconds()) // 86400))
+        subject = f" · {html.escape(task.subject)}" if task.subject else ""
+        parts.append(f"⏰ <b>{html.escape(task.title)}</b>\n<i>{_when(due)} · {when} · "
+                     f"{t(lang, 'app_pl_task_' + task.kind)}{subject}</i>")
+    cards = [planner_service.task_card(x) for x in open_tasks]
+    return "\n".join(parts), inline.tasks_list(lang, _url(), cards)
+
+
+async def show_deadlines(target: Message | CallbackQuery, lang: str, session: AsyncSession, user: User | None) -> None:
+    text, markup = await deadlines_view(session, user, lang)
+    await _show(target, text, markup)
+
+
+ATTENDANCE_BUTTONS = 5
+
+
+async def attendance_view(session: AsyncSession, user: User | None, lang: str):
+    """v23 /attendance: missed share per subject (with warnings) and buttons for unmarked classes."""
+    from app.services import planner_service
+
+    if user is None:
+        return t(lang, "bot_need_start"), inline.back_menu(lang, _url())
+    data = await planner_service.attendance(session, user)
+    if not data["subjects"]:
+        return t(lang, "bot_today_setup"), inline.attendance_menu(lang, _url(), [])
+    parts = [t(lang, "bot_att_title"), ""]
+    icons = {"over": "🔴", "near": "🟡", "ok": "🟢"}
+    for s in data["subjects"]:
+        if not s["total"]:
+            continue
+        parts.append(f"{icons[s['level']]} <b>{html.escape(s['subject'])}</b> — "
+                     + t(lang, "bot_att_line", present=s["present"], absent=s["absent"], share=s["absent_share"]))
+    if len(parts) == 2:
+        parts.append(t(lang, "bot_att_none"))
+    if data["limit"]:
+        parts += ["", t(lang, "bot_att_limit", n=data["limit"])]
+    pending = data["pending"][:ATTENDANCE_BUTTONS]
+    if pending:
+        parts += ["", t(lang, "bot_att_pending", n=data["pending_total"])]
+        for c in pending:
+            day = t(lang, "app_pl_today") if c["today"] else f"{t(lang, 'app_day_short_' + str(c['weekday']))} {_ddmm(c['day'])}"
+            parts.append(f"• {day} · {c['starts']} {html.escape(c['subject'])}")
+    return "\n".join(parts), inline.attendance_menu(lang, _url(), pending)
+
+
+async def show_attendance(target: Message | CallbackQuery, lang: str, session: AsyncSession, user: User | None) -> None:
+    text, markup = await attendance_view(session, user, lang)
+    await _show(target, text, markup)
 
 
 async def news_text(session: AsyncSession, lang: str) -> str:
@@ -285,6 +399,24 @@ async def cmd_today(message: Message, lang: str, session: AsyncSession, user: Us
     await show_today(message, lang, session, user)
 
 
+@router.message(Command("week", "hafta"))
+async def cmd_week(message: Message, lang: str, session: AsyncSession, user: User | None, state: FSMContext) -> None:
+    await state.clear()
+    await show_week(message, lang, session, user)
+
+
+@router.message(Command("deadlines", "tasks", "vazifalar"))
+async def cmd_deadlines(message: Message, lang: str, session: AsyncSession, user: User | None, state: FSMContext) -> None:
+    await state.clear()
+    await show_deadlines(message, lang, session, user)
+
+
+@router.message(Command("attendance", "davomat"))
+async def cmd_attendance(message: Message, lang: str, session: AsyncSession, user: User | None, state: FSMContext) -> None:
+    await state.clear()
+    await show_attendance(message, lang, session, user)
+
+
 @router.message(Command("news", "yangiliklar"))
 async def cmd_news(message: Message, lang: str, session: AsyncSession, state: FSMContext) -> None:
     await state.clear()
@@ -309,6 +441,12 @@ async def on_menu(
         await show_home(callback, lang, user)
     elif action == "today":
         await show_today(callback, lang, session, user)
+    elif action == "week":
+        await show_week(callback, lang, session, user)
+    elif action == "deadlines":
+        await show_deadlines(callback, lang, session, user)
+    elif action == "attendance":
+        await show_attendance(callback, lang, session, user)
     elif action == "news":
         await show_news(callback, lang, session)
     elif action == "events":
@@ -368,6 +506,51 @@ async def on_task_done(callback: CallbackQuery, callback_data: PlannerCB, lang: 
             pass
 
 
+@router.callback_query(PlannerCB.filter(F.action == "ldone"))
+async def on_list_done(callback: CallbackQuery, callback_data: PlannerCB, lang: str, session: AsyncSession,
+                       user: User | None) -> None:
+    """v23: "✅" in the /deadlines list - mark the task done and redraw the list."""
+    from app.services import planner_service
+
+    task = await planner_service.done_by_owner(session, user, callback_data.item) if user is not None else None
+    if task is None:
+        await callback.answer(t(lang, "app_err_not_found"), show_alert=True)
+        return
+    text, markup = await deadlines_view(session, user, lang)
+    await callback.answer(t(lang, "bot_task_done"))
+    try:
+        await callback.message.edit_text(text, reply_markup=markup, disable_web_page_preview=True)
+    except Exception:
+        pass
+
+
+ATTEND_CODES = {"p": "present", "a": "absent", "e": "excused"}
+
+
+@router.callback_query(AttendCB.filter())
+async def on_attend(callback: CallbackQuery, callback_data: AttendCB, lang: str, session: AsyncSession,
+                    user: User | None) -> None:
+    """v23: mark a class from the /attendance screen, then redraw it."""
+    from app.services import planner_service
+
+    status = ATTEND_CODES.get(callback_data.s)
+    if user is None or status is None:
+        await callback.answer()
+        return
+    try:
+        await planner_service.mark_attendance(session, user, {"entry_id": callback_data.entry, "day": callback_data.day,
+                                                              "status": status})
+    except ServiceError as exc:
+        await callback.answer(t(lang, f"app_err_{exc.code}"), show_alert=True)
+        return
+    await callback.answer(t(lang, "bot_att_saved_" + status))
+    text, markup = await attendance_view(session, user, lang)
+    try:
+        await callback.message.edit_text(text, reply_markup=markup, disable_web_page_preview=True)
+    except Exception:
+        pass
+
+
 @router.callback_query(ContactCB.filter())
 async def on_contact_kind(
     callback: CallbackQuery, callback_data: ContactCB, lang: str, user: User | None, state: FSMContext
@@ -375,7 +558,7 @@ async def on_contact_kind(
     kind = callback_data.kind
     if kind == "cancel" or user is None:
         await state.clear()
-        await show_home(callback, lang)
+        await show_home(callback, lang, user)  # staff keep their panel button
         return
     if kind not in TICKET_KINDS or (kind == "appeal") != user.is_banned_now():
         await callback.answer()
