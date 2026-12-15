@@ -1182,7 +1182,7 @@
   "btn_admin_panel": "🛡 Admin panel",
   "btn_contact_again": "✉️ Write again",
   "btn_appeal": "✉️ Appeal the ban",
-  "bot_help": "<b>❓ Help</b>\n\n<b>Anonymous chat</b> — tap “Start a chat” in the app. People who are online are found first. Free plan: {searches} searches an hour and up to {chats} chats at once; Premium is unlimited.\n<b>Profile</b> — nickname, photo, interests. Other people never see your Telegram name.\n<b>Stories</b> — 24-hour photos in the bar at the top.\n<b>Feed</b> — confessions, questions and polls (published right away, can be reported).\n<b>🎁 Bonus quests</b> — /bonus: subscribe to the channel, Instagram, stories — points, Premium and gifts.\n<b>Student planner</b> — timetable, deadlines, attendance and GPA. In the bot: /today, /week, /deadlines, /attendance. The bot reminds you before classes and deadlines.\n<b>Campus</b> — /news — KIUT news, /events — events; in the app: Student Voice, market, lost & found.\n<b>Safety</b> — block or report anyone who makes you uncomfortable.\n\nA question, an idea or a problem? Tap “✉️ Contact us”.",
+  "bot_help": "<b>❓ Help</b>\n\n<b>Anonymous chat</b> — tap “Start a chat” in the app. People who are online are found first. Free plan: {searches} searches an hour and up to {chats} chats at once; Premium is unlimited.\n<b>Profile</b> — nickname, photo, interests. Other people never see your Telegram name.\n<b>Stories</b> — 24-hour photos in the bar at the top.\n<b>Feed</b> — confessions, questions and polls (published right away, can be reported).\n<b>🎁 Bonus quests</b> — /bonus: subscribe to the channel, Instagram, stories — points, Premium and gifts.\n<b>🎭 Mafia</b> — /mafia: a live game in the app, hosted by the bot itself. Add the bot to your group to play there too with /mafia.\n<b>Student planner</b> — timetable, deadlines, attendance and GPA. In the bot: /today, /week, /deadlines, /attendance. The bot reminds you before classes and deadlines.\n<b>Campus</b> — /news — KIUT news, /events — events; in the app: Student Voice, market, lost & found.\n<b>Safety</b> — block or report anyone who makes you uncomfortable.\n\nA question, an idea or a problem? Tap “✉️ Contact us”.",
   "bot_settings": "<b>⚙️ Settings</b>\n\nPick your language and which notifications you get. 🔔 on, 🔕 off.",
   "bot_need_start": "Please press /start first.",
   "bot_contact": "<b>✉️ Contact the team</b>\n\nA complaint, a suggestion, a question or a bug — write straight to the KIUT Anonymous team. The answer arrives in this bot.\n\nPick a topic:",
@@ -1332,8 +1332,8 @@
   "channel_tag_community": "💬 <b>Community</b>",
   "channel_post": "{tag}\n\n{text}\n\n❤️ {likes} · 💬 {comments}",
   "btn_channel_write": "✍️ Write yours — anonymously",
-  "group_welcome": "👋 <b>Hi! I am the KIUT Anonymous bot.</b>\n\n🎭 /anon — post an anonymous message here (no name shown)\n📊 /poll Question? | Option 1 | Option 2 — an anonymous poll\n🔥 /top — the most popular posts of the week\n⚙️ /kiut — settings for group admins",
-  "group_help": "🎭 <b>KIUT Anonymous in groups</b>\n\n/anon — write anonymously\n/poll Question? | A | B — anonymous poll\n/top — best posts of the week\n/kiut — settings (admins only)\n\nAnonymous messages go through the bot: no name is shown in the group, but KIUT Anonymous moderators can find the author if the rules are broken.",
+  "group_welcome": "👋 <b>Hi! I am the KIUT Anonymous bot.</b>\n\n🎭 /anon — post an anonymous message here (no name shown)\n📊 /poll Question? | Option 1 | Option 2 — an anonymous poll\n🔥 /top — the most popular posts of the week\n🕵️ /mafia — the Mafia game: the bot is the host\n⚙️ /kiut — settings for group admins",
+  "group_help": "🎭 <b>KIUT Anonymous in groups</b>\n\n/anon — write anonymously\n/poll Question? | A | B — anonymous poll\n/top — best posts of the week\n/mafia — the Mafia game (admins open registration, the bot runs the game)\n/kiut — settings (admins only)\n\nAnonymous messages go through the bot: no name is shown in the group, but KIUT Anonymous moderators can find the author if the rules are broken.",
   "group_anon_disabled": "🔕 Anonymous messages are off in this group (admins can turn them on with /kiut).",
   "group_anon_invite": "🎭 Want to write to the group anonymously? Tap the button — the bot opens, write your message there.",
   "group_poll_usage": "📊 Write it like this:\n<code>/poll Class tomorrow? | Yes | No</code>\n\nOr just a question: <code>/poll Class tomorrow?</code>",
@@ -3423,5 +3423,7 @@
   "app_mf_auto_start": "Auto start",
   "app_mf_minutes": "{n} min",
   "app_mf_auto_start_note": "Once 4 people have joined, the game starts after this time (at once when it is full).",
-  "mafia_g_starts_in": "⏳ The game starts by itself in ~{sec} s"
+  "mafia_g_starts_in": "⏳ The game starts by itself in ~{sec} s",
+  "btn_mafia": "🎭 Mafia",
+  "notify_whats_new_v24": "✨ <b>KIUT Anonymous 24</b>\n\n🎭 <b>MAFIA is here!</b>\nDon, Mafia, Doctor, Detective and Civilians — the mafia hunts at night, the town votes by day. <b>The bot hosts the game</b>: it starts when people have joined and runs the nights and days.\n\n🏆 Winners get <b>points, Premium and gifts</b>! The bot tells you when a game opens.\n\n👥 <b>Play in your group too</b>: add the bot, admins type /mafia — your role comes in a private message.\n\n🧹 After every game only who won is kept, everything else is deleted.\n\n🎓 <b>Cabinet</b> now opens right in the “KIUT Cabinet” app when you have it.\n\nOpen the app 👇"
 }

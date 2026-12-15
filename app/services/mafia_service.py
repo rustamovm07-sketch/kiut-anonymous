@@ -47,7 +47,7 @@ from app.database.repositories import report_repo
 from app.localization import t
 from app.services import mafia_game as rules
 from app.services.errors import ServiceError
-from app.services.mafia_game import DAY, END, LOBBY, NIGHT, VOTE, Game, MafiaError, Player
+from app.services.mafia_game import DAY, END, NIGHT, VOTE, Game, MafiaError, Player
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +60,8 @@ EARLY_GRACE = 3.0  # everyone acted: the phase ends this many seconds later
 EXTEND_MAX = 300
 WATCH_TTL = 20 * 60  # a person who opened the game page gets its updates this long
 END_KEEP = 20 * 60  # a finished room stays visible (results) this long
+GROUP_LOBBY_TTL = 30 * 60  # a group registration nobody started is cancelled (and cleaned up) after this
+APP_LOBBY_TTL = 24 * 3600
 LIMITS = {  # field: (low, high, default)
     "reward_points": (0, 100_000, 0), "reward_premium_days": (0, 365, 0), "play_points": (0, 10_000, 0),
     "max_players": (rules.MIN_PLAYERS, rules.MAX_PLAYERS, 20),
@@ -116,6 +118,7 @@ class Room:
     version: int = 0
     result: dict | None = None  # after the end: {"winner", "winners": [...], "cancelled"}
     closed_at: float | None = None
+    opened_at: float = field(default_factory=time.time)
     outbox: asyncio.Queue | None = None
     worker: asyncio.Task | None = None
     data: dict = field(default_factory=dict)  # the front's own (message ids, throttling ...)
@@ -548,9 +551,29 @@ class MafiaEngine:
     # ------------------------------------------------------------------ host
 
     async def next_phase(self, key: str) -> None:
+        """End the phase now; in the lobby: start the game now (when enough people joined)."""
         async with self._lock:
-            room = self._need(key, MAFIA_RUNNING)
+            room = self._need(key, MAFIA_LOBBY, MAFIA_RUNNING)
+            if room.status == MAFIA_LOBBY:
+                await self._start(room)
+                return
             await self._advance(room)
+
+    async def sweep(self) -> None:
+        """Every minute (maintenance loop): a lobby nobody started is cancelled (its messages are
+        cleaned up like any cancelled game); finished rooms leave memory."""
+        now = time.time()
+        for room in list(self.rooms.values()):
+            ttl = GROUP_LOBBY_TTL if room.chat_id is not None else APP_LOBBY_TTL
+            if room.status == MAFIA_LOBBY and room.ends_at is None and now - room.opened_at > ttl:
+                try:
+                    await self.cancel(room.key)
+                except ServiceError:
+                    pass
+            elif room.closed_at is not None and now - room.closed_at > END_KEEP:
+                async with self._lock:
+                    if self.rooms.get(room.key) is room:
+                        self._drop(room)
 
     async def extend(self, key: str, seconds: int = 30) -> None:
         async with self._lock:

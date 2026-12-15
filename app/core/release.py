@@ -7,12 +7,39 @@ Roadmap items are plans and ideas, not promises - the app labels them that way.
 
 from __future__ import annotations
 
-APP_VERSION = "v23"
-VERSION_LABEL = "23.0"
-RELEASED = "2026-12-14"
+APP_VERSION = "v24"
+VERSION_LABEL = "24.0"
+RELEASED = "2026-12-15"
 
 # Newest first. "date" only where it is known exactly.
 CHANGELOG: list[dict] = [
+    {
+        "version": "24.0",
+        "date": "2026-12-15",
+        "items": {
+            "uz": [
+                "🎭 Mafia oʻyini: Don, Mafiya, Doktor, Komissar, Tinch aholi — oʻyinni bot oʻzi boshqaradi",
+                "🏆 Mafia gʻoliblariga point, Premium va sovgʻalar",
+                "👥 Mafia guruhlarda ham: botni guruhga qoʻshing va /mafia yozing",
+                "🧹 Har oʻyindan keyin faqat kim yutgani saqlanadi — qolgan hammasi oʻchiriladi",
+                "🎓 Kabinet: «KIUT Cabinet» ilovasi boʻlsa, toʻgʻridan-toʻgʻri ilovada ochiladi",
+            ],
+            "ru": [
+                "🎭 Игра «Мафия»: Дон, Мафия, Доктор, Комиссар, Мирные — игру ведёт сам бот",
+                "🏆 Победителям «Мафии» — поинты, Premium и подарки",
+                "👥 «Мафия» и в группах: добавьте бота в группу и напишите /mafia",
+                "🧹 После каждой игры сохраняется только, кто победил, — остальное удаляется",
+                "🎓 Кабинет: если есть приложение «KIUT Cabinet», открывается сразу в нём",
+            ],
+            "en": [
+                "🎭 The Mafia game: Don, Mafia, Doctor, Detective, Civilians — the bot hosts it",
+                "🏆 Points, Premium and gifts for the Mafia winners",
+                "👥 Mafia in groups too: add the bot to a group and type /mafia",
+                "🧹 After every game only who won is kept — everything else is deleted",
+                "🎓 Cabinet: opens right in the “KIUT Cabinet” app when you have it",
+            ],
+        },
+    },
     {
         "version": "23.0",
         "date": "2026-12-14",

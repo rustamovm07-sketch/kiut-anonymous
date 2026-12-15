@@ -133,6 +133,8 @@ async def maintenance_loop(
     while True:
         try:
             await hub.expire_searches(timeout)
+            if getattr(hub, "mafia", None) is not None:
+                await hub.mafia.sweep()  # v24: stale Mafia lobbies, finished rooms
             # v21: KIUT news from kiut.uz (in the background: a slow site must not hold the loop)
             if settings.kiut_news_enabled and since_news >= news_every:
                 since_news = 0

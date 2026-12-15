@@ -420,6 +420,57 @@ async def test_bot_hosts_auto_start_and_admin_reveal(session_factory):
     await engine.shutdown()
 
 
+@pytest.mark.asyncio
+async def test_next_starts_lobby_and_sweep_cleans_stale_group_lobby(session_factory, monkeypatch):
+    from app.bot import mafia_group
+    from app.core.config import Settings
+    from app.database.models import MafiaGame
+    from app.services.mafia_service import GROUP_DEFAULTS, GROUP_LOBBY_TTL, MafiaEngine, room_of_chat
+    from tests.conftest import make_user
+
+    monkeypatch.setattr(mafia_group, "EDIT_GAP", 0.01)
+    async with session_factory() as s:
+        users = [await make_user(s) for _ in range(4)]
+    engine = MafiaEngine(session_factory, Settings(bot_token="123456:TEST-TOKEN", database_url="sqlite+aiosqlite://"))
+    cfg = dict(GROUP_DEFAULTS, title="G", reward_points=0, reward_premium_days=0, reward_gift="", play_points=0)
+
+    # /mafia_next in the lobby starts the game at once
+    key = room_of_chat(-1001)
+    room = await engine.create(key, cfg, chat_id=-1001, front=mafia_group.GroupFront(engine, FakeBot(), -1001, "uz"))
+    for u in users:
+        await engine.join(key, u)
+    await engine.next_phase(key)
+    assert room.status == "running"
+
+    # a registration nobody started is cancelled after GROUP_LOBBY_TTL: messages deleted, the row too
+    bot = FakeBot()
+    key2 = room_of_chat(-1002)
+    stale = await engine.create(key2, cfg, chat_id=-1002, front=mafia_group.GroupFront(engine, bot, -1002, "uz"))
+    await asyncio.sleep(0.05)
+    assert bot.sent  # the registration message
+    stale.opened_at -= GROUP_LOBBY_TTL + 1
+    await engine.sweep()
+    for _ in range(100):
+        await asyncio.sleep(0.02)
+        if bot.deleted:
+            break
+    assert stale.status == "cancelled" and (-1002, bot.sent[0][1]) in bot.deleted
+    async with session_factory() as s:
+        assert await s.get(MafiaGame, stale.game_id) is None
+    await engine.shutdown()
+
+
+def test_bot_menu_and_help_mention_mafia():
+    from app.bot.keyboards import inline
+
+    markup = inline.main_menu("uz", "https://example.org/app")
+    urls = [b.web_app.url for row in markup.inline_keyboard for b in row if b.web_app]
+    assert any(u.endswith("go=mafia") for u in urls)
+    for lang in ("uz", "ru", "en"):
+        assert "/mafia" in LOCALES[lang]["bot_help"] and "/mafia" in LOCALES[lang]["group_help"]
+        assert "/mafia" in LOCALES[lang]["group_welcome"]
+
+
 # ------------------------------------------------------------------ gift to everyone
 
 def test_gift_to_everyone(tmp_path):
