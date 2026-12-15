@@ -75,6 +75,8 @@ _ADMIN_PERMS = _MODERATOR_PERMS | {
     "ban_perm", "roles", "broadcast", "ads", "logs", "payments", "points", "announce", "cleanup",
     "chats",  # v23: admins only (see above)
     "quests",  # v23: bonus quests and their rewards (points / Premium / gifts) - admins only
+    "mafia",  # v24: host the Mini App Mafia game (sees every role while not playing), group rewards
+    "gift_all",  # v24: Premium days / points to everyone at once
 }
 PERMISSIONS = {
     ROLE_USER: frozenset(), ROLE_MODERATOR: _MODERATOR_PERMS, ROLE_ADMIN: _ADMIN_PERMS,

@@ -17,6 +17,8 @@
     ['market', 'gift', 'market'], ['study', 'book', 'study'], ['news', 'globe', 'news'],
     // v23 bonus quests (quests.js): channel / Instagram / story tasks with rewards, screenshots, daily reminder
     ['quests', 'star', 'quests'],
+    // v24 (mafia.js): the Mafia game (host it, group rewards, past games) and "gift to everyone"
+    ['mafia', 'users', 'mafia'], ['giftall', 'gift', 'gift_all'],
   ];
   let perms = [];
   let navEl = null;

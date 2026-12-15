@@ -445,7 +445,7 @@
         if (planner.data.classes.some((c) => c.parity !== 'all')) foot.appendChild(weekSetting(paint));
         else foot.appendChild(el('p', 'fine cp-note', S('app_pl_week_now', { week: S('app_pl_week_' + planner.data.today.parity) })));
         foot.appendChild(ui.button(S('app_pl_import'), 'btn--soft btn--block', () => importByCode(), 'download'));
-        foot.appendChild(ui.button(S('app_pl_official_cabinet'), 'btn--ghost btn--block', () => ui.openLink('https://cabinet.kiut.uz/'), 'globe'));
+        foot.appendChild(ui.button(S('app_pl_official_cabinet'), 'btn--ghost btn--block', () => openCabinet(), 'globe'));
       }
       paint();
     });
@@ -848,6 +848,57 @@
     });
   }
 
+  /* ------------------------------------------------------ KIUT Cabinet (v24) */
+
+  // The official "KIUT Cabinet" app (Android uz.newcabinet.kiut, iPhone) owns the links
+  // cabinet.kiut.uz/app... (checked in its assetlinks.json / apple-app-site-association / manifest):
+  // the phone opens such a link in the app when it is installed. Without the app that address is a
+  // "page not found", and a Mini App cannot see which apps are installed - so the first tap asks
+  // once ("do you have the app?") and this phone remembers the answer (it can be changed).
+  const CABINET_SITE = 'https://cabinet.kiut.uz/';
+  const CABINET_APP = 'https://cabinet.kiut.uz/app/';
+  const CABINET_STORE = {
+    android: 'https://play.google.com/store/apps/details?id=uz.newcabinet.kiut',
+    ios: 'https://apps.apple.com/uz/app/kiut-cabinet/id6745605952',
+  };
+  const CABINET_KEY = 'kiut_cabinet_open';
+
+  function cabinetPref() { try { return localStorage.getItem(CABINET_KEY); } catch (_) { return null; } }
+  function setCabinetPref(value) {
+    try { if (value) localStorage.setItem(CABINET_KEY, value); else localStorage.removeItem(CABINET_KEY); } catch (_) { /* private mode */ }
+  }
+  function phone() {
+    const p = (K.tg && K.tg.platform) || '';
+    if (p === 'ios') return 'ios';
+    if (p.indexOf('android') === 0) return 'android';
+    return null; // desktop / web: there is no phone app to open
+  }
+
+  function openCabinet(ask) {
+    const os = phone();
+    if (!os) { ui.openLink(CABINET_SITE); return; }
+    const pref = cabinetPref();
+    if (pref && !ask) { haptic('light'); ui.openLink(pref === 'app' ? CABINET_APP : CABINET_SITE); return; }
+    K.openSheet('🎓 KIUT Cabinet', (body) => {
+      body.appendChild(el('p', 'sheet-sub', S('app_cab_ask')));
+      body.appendChild(K.actionButton('check', S('app_cab_have_app'), () => {
+        setCabinetPref('app');
+        K.closeSheet();
+        ui.openLink(CABINET_APP);
+      }));
+      body.appendChild(K.actionButton('globe', S('app_cab_site'), () => {
+        setCabinetPref('site');
+        K.closeSheet();
+        ui.openLink(CABINET_SITE);
+      }));
+      body.appendChild(K.actionButton('download', S('app_cab_get_app'), () => {
+        K.closeSheet();
+        ui.openLink(CABINET_STORE[os]);
+      }));
+      body.appendChild(el('p', 'fine', S('app_cab_note')));
+    });
+  }
+
   /* ------------------------------------------------------ official links */
 
   // Checked against kiut.uz (links in the site's own menu). Opening them leaves the app.
@@ -880,7 +931,7 @@
           const txt = el('span', 'pl-tool__text');
           txt.append(el('b', null, S('app_link_' + key)), el('small', null, S('app_link_' + key + '_sub') + ' · ' + url.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, '')));
           b.append(i, txt, icon('chevron'));
-          b.addEventListener('click', () => { haptic('light'); ui.openLink(url); });
+          b.addEventListener('click', () => { haptic('light'); if (key === 'cabinet') openCabinet(); else ui.openLink(url); });
           list.appendChild(b);
         });
         body.appendChild(list);
@@ -903,10 +954,14 @@
         contacts.appendChild(b);
       });
       body.appendChild(contacts);
+      if (phone() && cabinetPref()) {
+        // the remembered Cabinet choice can be changed here
+        body.appendChild(ui.button(S('app_cab_change'), 'btn--ghost btn--block', () => openCabinet(true), 'refresh'));
+      }
       body.appendChild(el('p', 'fine cp-note', S('app_pl_links_note')));
     });
   }
 
-  K.planner = { open, openTimetable, openTasks, openAttendance, openGpa, openLinks, openShare, openImport, todayCard, reset() { planner.data = null; } };
+  K.planner = { open, openTimetable, openTasks, openAttendance, openGpa, openLinks, openShare, openImport, openCabinet, todayCard, reset() { planner.data = null; } };
   K.hooks.lang.push(() => { planner.data = null; });
 })();

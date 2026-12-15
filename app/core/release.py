@@ -7,12 +7,39 @@ Roadmap items are plans and ideas, not promises - the app labels them that way.
 
 from __future__ import annotations
 
-APP_VERSION = "v22"
-VERSION_LABEL = "22.0"
-RELEASED = "2026-12-13"
+APP_VERSION = "v23"
+VERSION_LABEL = "23.0"
+RELEASED = "2026-12-14"
 
 # Newest first. "date" only where it is known exactly.
 CHANGELOG: list[dict] = [
+    {
+        "version": "23.0",
+        "date": "2026-12-14",
+        "items": {
+            "uz": [
+                "✅ Davomat: darsni bir bosishda belgilang, har fan boʻyicha qoldirilgan foiz va ogohlantirish",
+                "🎓 Imtihongacha necha kun qolgani — kundalikda va /today da",
+                "🤖 Botda: /hafta — haftalik jadval, /vazifalar — muddatlar, /davomat — darslarni belgilash",
+                "🎁 Bonus vazifalar: bajaring va point, Premium, sovgʻalar yuting (/bonus)",
+                "🛡 Xavfsizlik: chatlarni endi faqat administratorlar ocha oladi",
+            ],
+            "ru": [
+                "✅ Посещаемость: отмечайте пару в одно касание, процент пропусков и предупреждение по каждому предмету",
+                "🎓 Сколько дней до экзамена — в дневнике и в /today",
+                "🤖 В боте: /week — расписание недели, /deadlines — дедлайны, /attendance — отметить пары",
+                "🎁 Бонусные задания: выполняйте и получайте поинты, Premium и подарки (/bonus)",
+                "🛡 Безопасность: открывать чаты теперь могут только администраторы",
+            ],
+            "en": [
+                "✅ Attendance: mark a class in one tap, the missed share and a warning for every subject",
+                "🎓 Days left until your exam — in the planner and in /today",
+                "🤖 In the bot: /week — this week's timetable, /deadlines, /attendance — mark your classes",
+                "🎁 Bonus quests: do them and win points, Premium and gifts (/bonus)",
+                "🛡 Safety: only admins can open chats now",
+            ],
+        },
+    },
     {
         "version": "22.0",
         "date": "2026-12-13",

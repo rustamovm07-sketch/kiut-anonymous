@@ -20,6 +20,7 @@ from app.services import admin_service, billing_service, media_service, rewards_
 from app.services.errors import ServiceError
 from app.webapp.api import admin as admin_api
 from app.webapp.api import campus as campus_api
+from app.webapp.api import mafia as mafia_api
 from app.webapp.api import quests as quests_api
 from app.webapp.api import content as content_api
 from app.webapp.api import groups as groups_api
@@ -114,6 +115,15 @@ def create_app(
     notifier = notifier or _NullNotifier()
     deps = Deps(settings, session_factory, hub, limiter, notifier, make_authenticator(settings))
     app.state.deps = deps
+    # v24 Mafia: one engine for the Mini App game and the group games (the bot handlers reach it
+    # as hub.mafia). A restart drops unfinished games; an open Mini App lobby comes back.
+    from app.services.mafia_service import MafiaEngine
+
+    if getattr(hub, "mafia", None) is None:
+        hub.mafia = MafiaEngine(session_factory, settings, hub, notifier)
+    app.state.mafia = hub.mafia
+    app.router.add_event_handler("startup", hub.mafia.startup)
+    app.router.add_event_handler("shutdown", hub.mafia.shutdown)
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
@@ -279,7 +289,8 @@ def create_app(
     # v21: the dating section is switched off by default (owner's decision, DATING_ENABLED=false).
     # app/webapp/api/dating.py and the dating tables are kept untouched, so it can come back
     # without losing anyone's profile.
-    modules = [me_api, content_api, admin_api, social_api, stories_api, support_api, groups_api, shop_api, campus_api, quests_api]
+    modules = [me_api, content_api, admin_api, social_api, stories_api, support_api, groups_api, shop_api, campus_api, quests_api,
+               mafia_api]
     if settings.dating_enabled:
         from app.webapp.api import dating as dating_api
 

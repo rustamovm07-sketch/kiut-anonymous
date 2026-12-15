@@ -12,6 +12,15 @@ class ModerationCB(CallbackData, prefix="mod"):
     approve: bool
 
 
+class MafiaCB(CallbackData, prefix="mf"):
+    """v24 Mafia in groups: j (join) | l (leave) | s (start) | c (cancel) | v (vote, seat 0 = nobody)
+    in the group; a (night move) in private."""
+
+    action: str
+    game: int
+    seat: int = 0
+
+
 class MenuCB(CallbackData, prefix="m"):
     """v7 bot menu: help | settings | contact | rules | privacy | home | lang:<code> | notif:<kind>."""
 

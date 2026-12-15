@@ -174,5 +174,18 @@ from app.database.models.quests import (
     QuestClaim,
     QuestReminder,
 )
+from app.database.models.mafia import (
+    MAFIA_CANCELLED,
+    MAFIA_FINISHED,
+    MAFIA_LOBBY,
+    MAFIA_ROLES,
+    MAFIA_RUNNING,
+    MAFIA_STATUSES,
+    SOURCE_GIFT_ALL,
+    SOURCE_MAFIA,
+    MafiaGame,
+    MafiaPlayer,
+    MassGift,
+)
 
 __all__ =[name for name in dir() if not name.startswith("_")]

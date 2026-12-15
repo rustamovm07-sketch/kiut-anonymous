@@ -75,14 +75,14 @@ async def setup_bot_ui(bot: Bot, settings: Settings) -> None:
     def commands(lang: str) -> list[BotCommand]:
         return [
             BotCommand(command=name, description=t(lang, f"cmd_{name}"))
-            for name in ("start", "bonus", "today", "week", "deadlines", "attendance", "news", "events", "help", "faq", "contact",
-                         "settings", "about", "rules", "privacy")
+            for name in ("start", "mafia", "bonus", "today", "week", "deadlines", "attendance", "news", "events", "help", "faq",
+                         "contact", "settings", "about", "rules", "privacy")
         ]
 
     def group_commands(lang: str) -> list[BotCommand]:
         return [
             BotCommand(command=name, description=t(lang, f"cmd_group_{name}"))
-            for name in ("anon", "poll", "top", "kiut")
+            for name in ("mafia", "mafia_next", "mafia_stop", "anon", "poll", "top", "kiut")
         ]
 
     for lang in SUPPORTED_LANGUAGES:
@@ -232,6 +232,9 @@ async def run_bot(settings: Settings) -> None:
     await hub.startup()
     async with session_factory() as session:
         await admin_service.fail_stale_broadcasts(session)
+        from app.services import gift_service
+
+        await gift_service.interrupt_stale(session)  # v24: the admin continues it from the panel
 
     dp = build_dispatcher(settings, session_factory, storage, limiter, hub, notifier)
     web_app = create_app(settings, session_factory, hub, limiter, notifier)

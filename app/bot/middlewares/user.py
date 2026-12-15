@@ -24,7 +24,7 @@ def _is_private(event: TelegramObject) -> bool:
 
 GROUP_CHATS = ("group", "supergroup")
 # v8: buttons that work outside the private chat (poll votes, group reports and settings).
-PUBLIC_CALLBACKS = ("ip:", "ga:r:", "gs:")
+PUBLIC_CALLBACKS = ("ip:", "ga:r:", "gs:", "mf:")  # v24: Mafia registration / vote buttons in groups
 
 
 def _is_public_event(event: TelegramObject) -> bool:
