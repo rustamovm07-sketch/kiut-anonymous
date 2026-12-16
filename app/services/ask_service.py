@@ -49,25 +49,42 @@ def bot_link(settings: Settings, token: str) -> str:
 
 
 async def link_of(session: AsyncSession, user: User) -> AskLink:
-    row = await session.get(AskLink, user.id)
+    uid = user.id
+    row = await session.get(AskLink, uid)
     if row is not None:
         return row
+    dialect = session.get_bind().dialect.name
     for _ in range(5):
         token = _new_token()
-        if await session.scalar(select(AskLink.user_id).where(AskLink.token == token)) is None:
-            break
-    row = AskLink(user_id=user.id, token=token, enabled=True)
-    session.add(row)
-    try:
-        await session.commit()
-    except IntegrityError:
-        # two requests of one person at once (the app loads the card twice on start): the other one
-        # created the link a moment ago - use it
-        await session.rollback()
-        row = await session.get(AskLink, user.id)
-        if row is None:
-            raise
-    return row
+        if dialect in ("sqlite", "postgresql"):
+            # two requests of one person at once (the app loads the card twice on start) both
+            # created the link -> "UNIQUE constraint failed". Insert-if-missing never fails and
+            # needs no rollback (a rollback would expire `user` for the caller).
+            if dialect == "sqlite":
+                from sqlalchemy.dialects.sqlite import insert
+            else:
+                from sqlalchemy.dialects.postgresql import insert
+            await session.execute(
+                insert(AskLink).values(user_id=uid, token=token, enabled=True).on_conflict_do_nothing()
+            )
+            await session.commit()
+            row = await session.get(AskLink, uid, populate_existing=True)
+            if row is not None:
+                return row
+            continue  # the token was taken (very rare): try another one
+        if await session.scalar(select(AskLink.user_id).where(AskLink.token == token)) is not None:
+            continue
+        row = AskLink(user_id=uid, token=token, enabled=True)
+        session.add(row)
+        try:
+            await session.commit()
+        except IntegrityError:
+            await session.rollback()
+            row = await session.get(AskLink, uid)
+            if row is None:
+                raise
+        return row
+    raise RuntimeError("could not make a free ask link token")
 
 
 async def by_token(session: AsyncSession, token: str) -> AskLink | None:

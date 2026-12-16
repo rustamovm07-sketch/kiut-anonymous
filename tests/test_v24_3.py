@@ -171,3 +171,27 @@ def test_voice_quality_and_texts():
     assert 'id="home-voice"' in html and "voice.js?v=" in html and len(set(re.findall(r"\?v=(\d+)", html))) == 1
     js = (ROOT / "app/webapp/static/voice.js").read_text(encoding="utf-8")
     assert "/ws/voice" in js and "voice-worklet.js" in js
+
+
+@pytest.mark.asyncio
+async def test_ask_link_made_twice_at_once(session_factory):
+    """Production: the app asks for the link twice on start -> one link, no error, the person stays usable."""
+    from app.services import ask_service
+    from tests.conftest import make_user
+
+    async with session_factory() as s:
+        owner = await make_user(s)
+    async with session_factory() as s1, session_factory() as s2:
+        u1 = await s1.get(type(owner), owner.id)
+        u2 = await s2.get(type(owner), owner.id)
+        first = await ask_service.link_of(s1, u1)
+        real_get, calls = s2.get, []
+
+        async def late_get(*a, **kw):  # its first look happened before the other request saved the link
+            calls.append(1)
+            return None if len(calls) == 1 else await real_get(*a, **kw)
+
+        s2.get = late_get
+        second = await ask_service.link_of(s2, u2)
+        assert len(calls) == 2
+        assert first.token == second.token and u2.id == owner.id
