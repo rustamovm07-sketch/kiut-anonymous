@@ -28,7 +28,8 @@ from app.services.mafia_game import NIGHT, VOTE
 logger = logging.getLogger(__name__)
 
 EDIT_GAP = 2.5  # seconds between two edits of the same message
-ROLE_EMOJI = {"civilian": "👨‍💼", "mafia": "🤵", "don": "🎩", "doctor": "👨‍⚕️", "detective": "🕵️"}
+ROLE_EMOJI = {"civilian": "👨‍💼", "mafia": "🤵", "don": "🎩", "doctor": "👨‍⚕️", "detective": "🕵️", "lover": "💃",
+              "maniac": "🔪", "suicide": "🤡"}
 
 
 def esc(text: str) -> str:
@@ -165,8 +166,14 @@ class GroupFront:
                      hint=t(lang, f"mafia_hint_{p.role}"))
             if p.team == rules.MAFIA and len(team) > 1:
                 mates = ", ".join(f"{self.name(m)} ({t(lang, 'mafia_role_' + m.role)})" for m in team if m.uid != p.uid)
-                text += "\n\n" + t(lang, "mafia_g_team", names=mates)
+                text += "\n\n" + t(lang, "mafia_g_team", names=mates) + "\n" + t(lang, "mafia_g_team_chat")
             await self._send(tg, text)
+
+    def _bot_button(self) -> InlineKeyboardMarkup | None:
+        if not self.bot_username:
+            return None
+        return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+            text=t(self.lang, "mafia_g_btn_to_bot"), url=f"https://t.me/{self.bot_username}")]])
 
     def _event_line(self, room, e: dict) -> str | None:
         lang = self.lang
@@ -174,11 +181,17 @@ class GroupFront:
         role = t(lang, f"mafia_role_{e['role']}") if e.get("role") else ""
         k = e["k"]
         if k == "start":
-            return t(lang, "mafia_ev_start", n=e["n"], mafia=e["mafia"])
+            line = t(lang, "mafia_ev_start", n=e["n"], mafia=e["mafia"])
+            if e.get("roles"):
+                roles = ", ".join(f"{ROLE_EMOJI.get(r, '')} {t(lang, 'mafia_role_' + r)}" for r in e["roles"])
+                line += "\n" + t(lang, "mafia_g_roles_in_game", roles=roles)
+            return line
         if k == "night":
             return t(lang, "mafia_g_night", round=e["round"], sec=room.cfg["night"])
         if k == "kill":
-            return t(lang, "mafia_ev_kill", name=who, role=role)
+            return t(lang, "mafia_ev_kill_maniac" if e.get("by") == "maniac" else "mafia_ev_kill", name=who, role=role)
+        if k == "suicide_win":
+            return t(lang, "mafia_ev_suicide_win", name=who)
         if k == "saved":
             return t(lang, "mafia_ev_saved")
         if k == "quiet":
@@ -196,14 +209,53 @@ class GroupFront:
 
     async def events(self, room, events: list[dict]) -> None:
         lines = [line for e in events if (line := self._event_line(room, e))]
-        if lines:
-            await self._send(self.chat_id, "\n\n".join(lines))
         kinds = {e["k"] for e in events}
+        if lines:
+            # the night message carries "go to the bot": night moves are made in private
+            markup = self._bot_button() if "night" in kinds else None
+            await self._send(self.chat_id, "\n\n".join(lines), markup)
         if "vote" in kinds and room.game.phase == VOTE:
             msg = await self._send(self.chat_id, self._vote_text(room), self._vote_markup(room))
             self.vote_id = msg.message_id if msg is not None else None
         if "night" in kinds and room.game.phase == NIGHT:
             await self._night_prompts(room)
+        # v24.2: who just died may say one last thing (they write it to the bot)
+        if room.game.phase != rules.END:
+            for e in events:
+                if e["k"] in ("kill", "lynch"):
+                    p = room.game.by_seat(e.get("seat"))
+                    tg = self.tg.get(p.uid) if p is not None else None
+                    if tg is not None:
+                        await self._send(tg, t(self.langs.get(p.uid, self.lang), "mafia_g_last_word_dm"))
+
+    async def notes(self, room, notes: list[dict]) -> None:
+        """Private news: the detective's answer, "the lover kept you busy tonight"."""
+        for n in notes:
+            tg = self.tg.get(n["uid"])
+            if tg is None:
+                continue
+            lang = self.langs.get(n["uid"], self.lang)
+            if n["k"] == "check":
+                target = room.game.by_seat(n["seat"])
+                name = self.name(target) if target is not None else "—"
+                await self._send(tg, t(lang, "mafia_g_check_result", name=name, emoji=ROLE_EMOJI.get(n["role"], ""),
+                                       role=t(lang, f"mafia_role_{n['role']}")))
+            elif n["k"] == "blocked":
+                await self._send(tg, t(lang, "mafia_g_blocked"))
+
+    async def last_word(self, room, seat: int, name: str, text: str) -> None:
+        who = esc(name) or t(self.lang, "mafia_g_player", n=seat)
+        await self._send(self.chat_id, t(self.lang, "mafia_g_last_word", name=who, text=esc(text)))
+
+    async def mafia_chat(self, room, user_id: int, text: str) -> None:
+        """A mafia member wrote to the bot at night: their team mates get it."""
+        me = room.game.by_uid(user_id)
+        if me is None:
+            return
+        for mate in room.game.alive_with(*rules.MAFIA_TEAM):
+            tg = self.tg.get(mate.uid)
+            if mate.uid != user_id and tg is not None:
+                await self._send(tg, t(self.langs.get(mate.uid, self.lang), "mafia_g_mafia_chat", name=self.name(me), text=esc(text)))
 
     # ------------------------------------------------------------------ night
 
@@ -214,6 +266,10 @@ class GroupFront:
         if p.role == "doctor":
             return [x for x in game.alive() if x.seat != game.last_heal]
         if p.role == "detective":
+            return [x for x in game.alive() if x.uid != p.uid]
+        if p.role == "lover":
+            return [x for x in game.alive() if x.uid != p.uid and x.seat != game.last_visit]
+        if p.role == "maniac":
             return [x for x in game.alive() if x.uid != p.uid]
         return []
 
@@ -228,7 +284,7 @@ class GroupFront:
                                             callback_data=MafiaCB(action="a", game=room.game_id, seat=x.seat).pack())
                        for x in self._targets(room, p)]
             rows = [buttons[i:i + 2] for i in range(0, len(buttons), 2)]
-            kind = {"don": "kill", "mafia": "kill", "doctor": "heal", "detective": "check"}[p.role]
+            kind = rules.ACTION_OF[p.role]
             msg = await self._send(tg, t(lang, f"mafia_g_prompt_{kind}", round=room.game.round, sec=room.cfg["night"]),
                                    InlineKeyboardMarkup(inline_keyboard=rows))
             if msg is not None:
@@ -240,13 +296,11 @@ class GroupFront:
         if me is None:
             return
         lang = self.langs.get(user_id, self.lang)
-        seat = result.get("kill") or result.get("heal") or result.get("check")
+        seat = next((result[k] for k in ("kill", "heal", "check", "visit", "maniac") if result.get(k)), None)
         target = game.by_seat(seat) if seat else None
         tname = self.name(target) if target is not None else "—"
-        if "check" in result:
-            text = t(lang, "mafia_g_checked_mafia" if result["mafia"] else "mafia_g_checked_town", name=tname)
-        else:
-            text = t(lang, "mafia_g_chosen", name=tname)
+        # the detective's answer comes in the morning (the lover may stop it)
+        text = t(lang, "mafia_g_check_wait" if "check" in result else "mafia_g_chosen", name=tname)
         prompt = self.prompts.get(user_id)
         if prompt is not None and "check" in result:
             await self._edit(prompt[0], prompt[1], text)  # a check cannot be changed: buttons go away
@@ -303,15 +357,18 @@ class GroupFront:
         await self._clean()
         lang = self.lang
         winner = result.get("winner")
-        if winner in (rules.TOWN, rules.MAFIA):
-            names = []
-            for w in result["winners"]:
-                name = esc(w["name"]) or t(lang, "mafia_g_player", n=w["seat"])
-                pay = result["paid"].get(w["uid"])
-                names.append(name + (f" (+{pay['points']})" if pay and pay.get("points") else ""))
-            text = t(lang, "mafia_g_end", side=t(lang, f"mafia_side_{winner}"), names=", ".join(names) or "—")
+        rows = []
+        for w in result["winners"]:
+            name = esc(w["name"]) or t(lang, "mafia_g_player", n=w["seat"])
+            role = f"{ROLE_EMOJI.get(w.get('role') or '', '🏆')} {t(lang, 'mafia_role_' + w['role'])}" if w.get("role") else "🏆"
+            pay = result["paid"].get(w["uid"])
+            rows.append(f"{role} — <b>{name}</b>" + (f" (+{pay['points']})" if pay and pay.get("points") else "")
+                        + (" · " + t(lang, "mafia_g_solo") if w.get("solo") else ""))
+        if winner in (rules.TOWN, rules.MAFIA, rules.MANIAC):
+            text = t(lang, "mafia_g_end", side=t(lang, f"mafia_side_{winner}"), names="\n".join(rows) or "—")
         else:
-            text = t(lang, "mafia_g_end_draw")
+            text = t(lang, "mafia_g_end_draw") + ("\n\n" + "\n".join(rows) if rows else "")
+        text += "\n\n" + t(lang, "mafia_g_end_more")
         await self._send(self.chat_id, text, keep=True)
 
     async def cancelled(self, room) -> None:

@@ -789,6 +789,7 @@
   // v22: the student planner and the official links come first (planner.js).
   const planner = (fn) => () => K.planner && K.planner[fn]();
   const MODULES = [
+    ['mafia', 'users', () => K.mafia && K.mafia.open()],  // v24.2: the game everyone can start
     ['planner', 'clock', planner('open')], ['links', 'link', planner('openLinks')],
     ['lost', 'search', () => openLost()], ['voice', 'megaphone', openVoice],
     ['events', 'calendar', openEvents], ['market', 'gift', openMarket], ['study', 'book', openStudy],

@@ -114,10 +114,16 @@ class Notifier:
                 go = kwargs.pop("go", None)  # v22: the button opens that part of the app (?go=planner ...)
                 task_id = kwargs.pop("task_id", None)  # v22.1: deadline reminder -> "Done" button
                 quest_buttons = kwargs.pop("quest_buttons", False)  # v23: quests + "do not remind me"
+                ask_id = kwargs.pop("ask_id", None)  # v24.1: a new anonymous question -> answer / block / report
+                ask_answer = kwargs.pop("ask_answer", False)  # v24.1: an answer -> "get your own link"
                 if task_id:
                     markup = inline.task_reminder(lang, self._settings.webapp_url, task_id)
                 elif quest_buttons:
                     markup = inline.quest_reminder(lang, self._settings.webapp_url)
+                elif ask_id:
+                    markup = inline.ask_new(lang, self._settings.webapp_url, ask_id)
+                elif ask_answer:
+                    markup = inline.ask_answered(lang)
                 else:
                     markup = inline.open_app(lang, inline.app_url(self._settings.webapp_url, go))
                 await safe_send(self.bot, session, user, t(lang, key, **kwargs), reply_markup=markup)

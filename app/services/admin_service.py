@@ -77,6 +77,7 @@ _ADMIN_PERMS = _MODERATOR_PERMS | {
     "quests",  # v23: bonus quests and their rewards (points / Premium / gifts) - admins only
     "mafia",  # v24: host the Mini App Mafia game (sees every role while not playing), group rewards
     "gift_all",  # v24: Premium days / points to everyone at once
+    "security",  # v24: system health, protection counters, blocked addresses, recent errors
 }
 PERMISSIONS = {
     ROLE_USER: frozenset(), ROLE_MODERATOR: _MODERATOR_PERMS, ROLE_ADMIN: _ADMIN_PERMS,
@@ -688,9 +689,34 @@ async def segment_size(session: AsyncSession, segment: str) -> int:
     return int(await session.scalar(select(func.count(User.id)).where(*_segment_filter(segment, utcnow()))) or 0)
 
 
-async def create_broadcast(session: AsyncSession, settings: Settings, admin: User, segment: str, texts: dict) -> Broadcast:
+async def create_broadcast(session: AsyncSession, settings: Settings, admin: User, segment: str, texts: dict,
+                           button: str = "") -> Broadcast:
     require(admin, settings, "broadcast")
-    if segment not in SEGMENTS or not isinstance(texts, dict):
+    if segment not in SEGMENTS:
+        raise ServiceError("invalid")
+    cleaned = broadcast_texts(texts)
+    button = broadcast_button(button)
+    running = await session.scalar(select(Broadcast.id).where(Broadcast.status == "running"))
+    if running is not None:
+        raise ServiceError("broadcast_running", 409)
+    total = await segment_size(session, segment)
+    broadcast = Broadcast(
+        admin_telegram_id=admin.telegram_id, segment=segment, texts=json.dumps(cleaned, ensure_ascii=False), total=total,
+        button=button,
+    )
+    session.add(broadcast)
+    report_repo.add_admin_log(session, admin.telegram_id, "broadcast", None,
+                              f"segment={segment} total={total} button={button or '-'}")
+    await session.commit()
+    return broadcast
+
+
+# v24: an optional button under a broadcast: "" none, "app" the app, else the part of the app (?go=)
+BROADCAST_BUTTONS = ("", "app", "mafia", "quests", "premium", "planner", "campus", "events")
+
+
+def broadcast_texts(texts: object) -> dict[str, str]:
+    if not isinstance(texts, dict):
         raise ServiceError("invalid")
     cleaned = {}
     for lang in SUPPORTED_LANGUAGES:
@@ -701,17 +727,35 @@ async def create_broadcast(session: AsyncSession, settings: Settings, admin: Use
             cleaned[lang] = text
     if not cleaned:
         raise ServiceError("too_short")
-    running = await session.scalar(select(Broadcast.id).where(Broadcast.status == "running"))
-    if running is not None:
-        raise ServiceError("broadcast_running", 409)
-    total = await segment_size(session, segment)
-    broadcast = Broadcast(
-        admin_telegram_id=admin.telegram_id, segment=segment, texts=json.dumps(cleaned, ensure_ascii=False), total=total
-    )
-    session.add(broadcast)
-    report_repo.add_admin_log(session, admin.telegram_id, "broadcast", None, f"segment={segment} total={total}")
-    await session.commit()
-    return broadcast
+    return cleaned
+
+
+def broadcast_button(button: object) -> str:
+    value = str(button or "")
+    if value not in BROADCAST_BUTTONS:
+        raise ServiceError("invalid")
+    return value
+
+
+def broadcast_markup(settings: Settings, lang: str, button: str):
+    """The "Open" button under a broadcast (None when there is none or no Mini App URL)."""
+    if not button or not settings.webapp_url:
+        return None
+    from app.bot.keyboards import inline
+
+    return inline.open_app(lang, inline.app_url(settings.webapp_url, None if button == "app" else button))
+
+
+async def test_broadcast(bot, session: AsyncSession, settings: Settings, admin: User, texts: object, button: object) -> bool:
+    """v24: send the broadcast to the admin only, exactly as people will get it (text as typed)."""
+    from app.bot.utils import safe_send
+
+    require(admin, settings, "broadcast")
+    cleaned = broadcast_texts(texts)
+    button = broadcast_button(button)
+    lang = admin.language if admin.language in cleaned else next(iter(cleaned))
+    return await safe_send(bot, session, admin, cleaned[lang], parse_mode=None,
+                           reply_markup=broadcast_markup(settings, admin.language or lang, button))
 
 
 def broadcast_card(b: Broadcast) -> dict:
@@ -725,6 +769,7 @@ def broadcast_card(b: Broadcast) -> dict:
         "created": b.created_at.isoformat(),
         "finished": b.finished_at.isoformat() if b.finished_at else None,
         "languages": sorted(json.loads(b.texts).keys()),
+        "button": b.button or "",
     }
 
 
@@ -732,17 +777,20 @@ async def list_broadcasts(session: AsyncSession) -> list[Broadcast]:
     return list((await session.execute(select(Broadcast).order_by(Broadcast.id.desc()).limit(20))).scalars())
 
 
-async def run_broadcast(bot, session_factory: async_sessionmaker[AsyncSession], broadcast_id: int, rate: int) -> None:
+async def run_broadcast(bot, session_factory: async_sessionmaker[AsyncSession], broadcast_id: int, rate: int,
+                        settings: Settings | None = None) -> None:
     """Send a broadcast in the background, ~`rate` messages per second.
 
     Text goes in the user's language, falling back to uz -> ru -> en. Sent
-    without HTML parsing so admin text is shown exactly as typed.
+    without HTML parsing so admin text is shown exactly as typed. v24: with the
+    optional "Open" button (in the person's language).
     """
     from app.bot.utils import safe_send  # bot layer import kept local
 
     delay = 1 / max(1, rate)
     last_id = 0
     status = "failed"
+    markups: dict[str, object] = {}
     try:
         async with session_factory() as session:
             broadcast = await session.get(Broadcast, broadcast_id)
@@ -750,6 +798,15 @@ async def run_broadcast(bot, session_factory: async_sessionmaker[AsyncSession], 
                 return
             texts: dict[str, str] = json.loads(broadcast.texts)
             segment = broadcast.segment
+            button = broadcast.button or ""
+
+        def markup_for(lang: str):
+            if not button or settings is None:
+                return None
+            if lang not in markups:
+                markups[lang] = broadcast_markup(settings, lang, button)
+            return markups[lang]
+
         fallback = next(texts[lang] for lang in ("uz", "ru", "en") if lang in texts)
         sent = failed = 0
         while True:
@@ -766,7 +823,8 @@ async def run_broadcast(bot, session_factory: async_sessionmaker[AsyncSession], 
                 for user in users:
                     last_id = user.id
                     text = texts.get(user.language or "", fallback)
-                    ok = await safe_send(bot, session, user, text, parse_mode=None)
+                    ok = await safe_send(bot, session, user, text, parse_mode=None,
+                                         reply_markup=markup_for(user.language or "uz"))
                     sent += ok
                     failed += not ok
                     await asyncio.sleep(delay)
@@ -800,8 +858,20 @@ async def fail_stale_broadcasts(session: AsyncSession) -> None:
 
 # --------------------------------------------------------------------- logs
 
-async def list_logs(session: AsyncSession, limit: int = 50) -> list[dict]:
-    rows = await session.execute(select(AdminLog).order_by(AdminLog.id.desc()).limit(limit))
+async def list_logs(session: AsyncSession, limit: int = 50, query: str = "", before: int | None = None) -> list[dict]:
+    """v24: search (action / details / admin or target id) and "load more" (ids before `before`)."""
+    stmt = select(AdminLog)
+    query = (query or "").strip()[:64]
+    if query:
+        like = _like(query)
+        conds = [AdminLog.action.ilike(like, escape="\\"), AdminLog.details.ilike(like, escape="\\")]
+        if query.lstrip("#").isdigit():
+            number = int(query.lstrip("#"))
+            conds += [AdminLog.admin_telegram_id == number, AdminLog.target_user_id == number]
+        stmt = stmt.where(or_(*conds))
+    if before:
+        stmt = stmt.where(AdminLog.id < before)
+    rows = await session.execute(stmt.order_by(AdminLog.id.desc()).limit(max(1, min(limit, 200))))
     return [
         {
             "id": log.id,

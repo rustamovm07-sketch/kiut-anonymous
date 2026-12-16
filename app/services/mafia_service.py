@@ -26,7 +26,7 @@ from collections import deque
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.text import TASHKENT_TZ, clean_text, contains_link
@@ -78,6 +78,13 @@ GROUP_POINTS_MAX = 5000
 GROUP_DAILY_WINS = 3  # rewarded group wins per person per day
 GROUP_MIN_REWARD = 5  # a group game pays only with this many players
 GROUP_DEFAULTS = {"night": 60, "day": 90, "vote": 45, "max_players": 25, "auto_start": 90}
+# v24.2 (owner): everyone can open a Mini App game (no prizes but the "free game" points, same
+# anti-farming rules as groups); admins open the prize games and can turn an open one into one.
+COMMUNITY_DEFAULTS = {"night": 60, "day": 90, "vote": 45, "max_players": 20, "auto_start": 60, "reward_points": 0,
+                      "reward_premium_days": 0, "reward_gift": "", "play_points": 0, "title": "", "announce": False,
+                      "community": True}
+LAST_WORD_SECONDS = 60  # a player who just died may say one last thing this long
+TOP_LIMIT = 10
 
 
 def room_of_chat(chat_id: int) -> str:
@@ -115,6 +122,8 @@ class Room:
     chat: deque = field(default_factory=lambda: deque(maxlen=CHAT_KEEP))
     ids: itertools.count = field(default_factory=lambda: itertools.count(1))
     seen: int = 0  # game.events already handed to the front
+    notes_seen: int = 0  # game.notes (private) already handed to the front
+    last_words: dict = field(default_factory=dict)  # uid -> deadline: the just-dead may say one last thing
     version: int = 0
     result: dict | None = None  # after the end: {"winner", "winners": [...], "cancelled"}
     closed_at: float | None = None
@@ -177,6 +186,7 @@ class MafiaEngine:
         self._tasks: set[asyncio.Task] = set()
         self.rng = random.Random()
         self.app_front = AppFront(self)
+        self.group_points_cached = DEFAULT_GROUP_POINTS  # shown in views (no database in a view)
 
     @property
     def _lock(self) -> asyncio.Lock:
@@ -196,6 +206,7 @@ class MafiaEngine:
         """A restart loses running games (their timers and moves live in memory): delete them,
         like a cancelled game. An open Mini App lobby is restored with its players."""
         async with self._sf() as session:
+            self.group_points_cached = await self.group_points(session)
             stale = list((await session.execute(select(MafiaGame.id).where(MafiaGame.status == MAFIA_RUNNING))).scalars())
             groups = list((await session.execute(select(MafiaGame.id).where(
                 MafiaGame.status == MAFIA_LOBBY, MafiaGame.chat_id.is_not(None)))).scalars())
@@ -212,7 +223,8 @@ class MafiaEngine:
             cfg = {"title": row.title, "reward_points": row.reward_points, "reward_premium_days": row.reward_premium_days,
                    "reward_gift": row.reward_gift, "play_points": row.play_points, "max_players": row.max_players,
                    "night": row.night_seconds, "day": row.day_seconds, "vote": row.vote_seconds, "announce": False,
-                   "auto_start": LIMITS["auto_start"][2]}
+                   "auto_start": LIMITS["auto_start"][2],
+                   "community": not (row.reward_points or row.reward_premium_days or row.reward_gift)}
             game = Game([Player(uid=p.user_id, seat=i + 1, name=p.name) for i, p in enumerate(players)])
             room = self._open(Room(key=APP, game_id=row.id, cfg=cfg, game=game, front=self.app_front))
             self._lobby_timer(room)
@@ -256,7 +268,17 @@ class MafiaEngine:
         new = room.game.events[room.seen:]
         room.seen = len(room.game.events)
         if new:
+            # v24.2: who just died may say one last thing (once, LAST_WORD_SECONDS)
+            for e in new:
+                if e["k"] in ("kill", "lynch"):
+                    p = room.game.by_seat(e.get("seat"))
+                    if p is not None and room.game.phase != END:
+                        room.last_words[p.uid] = time.time() + LAST_WORD_SECONDS
             self._emit(room, "events", list(new))
+        notes = room.game.notes[room.notes_seen:]
+        room.notes_seen = len(room.game.notes)
+        if notes:
+            self._emit(room, "notes", list(notes))  # private: the detective's answer, "the lover kept you busy"
 
     def _drop(self, room: Room) -> None:
         if self.rooms.get(room.key) is room:
@@ -347,6 +369,14 @@ class MafiaEngine:
                      front=None, creator_tg: int | None = None) -> Room:
         async with self._lock:
             old = self.room(key)
+            if (old is not None and admin is not None and old.status == MAFIA_LOBBY and old.cfg.get("community")
+                    and not cfg.get("community")):
+                # v24.2: an admin turns the open everyone-game into a prize game - the players stay
+                await self._upgrade(old, cfg, admin)
+                room = old
+                if key == APP and cfg.get("announce"):
+                    self._spawn(self.app_front.announce(room))
+                return room
             if old is not None and old.live:
                 raise ServiceError("mafia_exists", 409)
             if old is not None:
@@ -367,11 +397,39 @@ class MafiaEngine:
                 game_id = row.id
             room = self._open(Room(key=key, game_id=game_id, cfg=cfg, game=Game([]), front=front or self.app_front,
                                    chat_id=chat_id))
+            room.data["creator_tg"] = creator_tg if creator_tg is not None else (admin.telegram_id if admin else None)
             self._emit(room, "opened")
             self._emit(room, "changed")
         if key == APP and cfg.get("announce"):
             self._spawn(self.app_front.announce(room))
         return room
+
+    async def _upgrade(self, room: Room, cfg: dict, admin: User) -> None:
+        """Under the lock: the everyone-lobby gets the admin's prizes and settings."""
+        cfg = {**cfg, "community": False}
+        async with self._sf() as session:
+            await session.execute(update(MafiaGame).where(MafiaGame.id == room.game_id).values(
+                title=cfg.get("title", ""), reward_points=cfg["reward_points"], reward_premium_days=cfg["reward_premium_days"],
+                reward_gift=cfg["reward_gift"], play_points=cfg["play_points"], max_players=cfg["max_players"],
+                night_seconds=cfg["night"], day_seconds=cfg["day"], vote_seconds=cfg["vote"], created_by=admin.telegram_id))
+            report_repo.add_admin_log(session, admin.telegram_id, "mafia_create", None,
+                                      f"upgraded points={cfg['reward_points']} days={cfg['reward_premium_days']}")
+            await session.commit()
+        room.cfg = cfg
+        room.ends_at = None
+        self._lobby_timer(room)
+        self._emit(room, "changed")
+
+    async def play(self, user: User, name: str = "") -> Room:
+        """v24.2 "Play": join the open Mini App game, or open one (everyone may) and join it."""
+        room = self.room(APP)
+        if room is None or not room.live:
+            try:
+                await self.create(APP, dict(COMMUNITY_DEFAULTS), creator_tg=user.telegram_id)
+            except ServiceError as exc:
+                if exc.code != "mafia_exists":  # someone opened it at the same moment: just join
+                    raise
+        return await self.join(APP, user, name)
 
     async def join(self, key: str, user: User, name: str = "") -> Room:
         async with self._lock:
@@ -493,11 +551,48 @@ class MafiaEngine:
             return "all" if me is not None or host else None
         if room.status != MAFIA_RUNNING:
             return None  # the game is over: its chat is deleted, nothing new is written
+        if me is not None and not me.alive and room.last_words.get(user_id, 0) > time.time():
+            return "last"  # v24.2: one last word right after dying
         if me is None or not me.alive:
             return "all" if host and me is None else None
         if room.game.phase == NIGHT:
             return "mafia" if me.team == rules.MAFIA else None
         return "all"
+
+    def _text(self, user_id: int, text: object) -> str:
+        body = clean_text(text, TEXT_MAX).strip()
+        if not body:
+            raise ServiceError("too_short", 400)
+        if len(body) > TEXT_MAX:
+            raise ServiceError("too_long", 400)
+        if self.settings.chat_block_links and contains_link(body):
+            raise ServiceError("links_blocked", 400)
+        now = time.time()
+        if now - self._last_say.get(user_id, 0) < SAY_GAP:
+            raise ServiceError("throttled", 429)
+        self._last_say[user_id] = now
+        return body
+
+    async def group_text(self, user_id: int, text: object) -> str | None:
+        """v24.2 groups: a private message to the bot from a player is their last word (just died)
+        or, at night, a message to the mafia team mates. Returns what it was, None = not a game text."""
+        async with self._lock:
+            room = self.room_of_user(user_id)
+            if room is None or room.chat_id is None or room.status != MAFIA_RUNNING:
+                return None
+            me = room.game.by_uid(user_id)
+            if me is None:
+                return None
+            if not me.alive and room.last_words.get(user_id, 0) > time.time():
+                body = self._text(user_id, text)
+                room.last_words.pop(user_id, None)
+                self._emit(room, "last_word", me.seat, me.name, body)
+                return "last"
+            if me.alive and room.game.phase == NIGHT and me.team == rules.MAFIA and len(room.game.alive_with(*rules.MAFIA_TEAM)) > 1:
+                body = self._text(user_id, text)
+                self._emit(room, "mafia_chat", user_id, body)
+                return "mafia"
+            return None
 
     async def say(self, key: str, user_id: int, text: object, host: bool = False) -> dict:
         async with self._lock:
@@ -507,20 +602,17 @@ class MafiaEngine:
             channel = self.can_say(room, user_id, host)
             if channel is None:
                 raise ServiceError("mafia_silent", 409)
-            body = clean_text(text, TEXT_MAX).strip()
-            if not body:
-                raise ServiceError("too_short", 400)
-            if len(body) > TEXT_MAX:
-                raise ServiceError("too_long", 400)
-            if self.settings.chat_block_links and contains_link(body):
-                raise ServiceError("links_blocked", 400)
+            body = self._text(user_id, text)
             now = time.time()
-            if now - self._last_say.get(user_id, 0) < SAY_GAP:
-                raise ServiceError("throttled", 429)
-            self._last_say[user_id] = now
             me = room.game.by_uid(user_id)
+            last = channel == "last"
+            if last:
+                room.last_words.pop(user_id, None)
+                channel = "all"
             msg = {"id": next(room.ids), "ch": channel, "text": body, "ts": int(now * 1000),
                    "seat": me.seat if me else 0, "name": me.name if me else "", "host": me is None}
+            if last:
+                msg["last"] = True
             room.chat.append(msg)
             if me is not None:  # who wrote it (server side only): seats change when the roles are dealt
                 room.data.setdefault("authors", {})[msg["id"]] = user_id
@@ -564,7 +656,7 @@ class MafiaEngine:
         cleaned up like any cancelled game); finished rooms leave memory."""
         now = time.time()
         for room in list(self.rooms.values()):
-            ttl = GROUP_LOBBY_TTL if room.chat_id is not None else APP_LOBBY_TTL
+            ttl = GROUP_LOBBY_TTL if room.chat_id is not None or room.cfg.get("community") else APP_LOBBY_TTL
             if room.status == MAFIA_LOBBY and room.ends_at is None and now - room.opened_at > ttl:
                 try:
                     await self.cancel(room.key)
@@ -653,13 +745,17 @@ class MafiaEngine:
             row.value = str(points)
         report_repo.add_admin_log(session, admin.telegram_id, "mafia_group_points", None, str(points))
         await session.commit()
+        self.group_points_cached = points
         return points
 
     async def _group_wins_today(self, session: AsyncSession, user_id: int) -> int:
+        """Rewarded wins of "free" games today (groups and the everyone-games of the app)."""
         start = datetime.now(TASHKENT_TZ).replace(hour=0, minute=0, second=0, microsecond=0)
+        free = or_(MafiaGame.chat_id.is_not(None), and_(MafiaGame.reward_points == 0, MafiaGame.reward_premium_days == 0,
+                                                        MafiaGame.reward_gift == ""))
         return int(await session.scalar(
             select(func.count(MafiaPlayer.id)).join(MafiaGame, MafiaGame.id == MafiaPlayer.game_id).where(
-                MafiaPlayer.user_id == user_id, MafiaPlayer.won.is_(True), MafiaGame.chat_id.is_not(None),
+                MafiaPlayer.user_id == user_id, MafiaPlayer.won.is_(True), free,
                 MafiaGame.ended_at >= start - timedelta(seconds=1))) or 0)
 
     async def _finish(self, room: Room) -> None:
@@ -671,8 +767,8 @@ class MafiaEngine:
         async with self._sf() as session:
             users = {u.id: u for u in (await session.execute(
                 select(User).where(User.id.in_([p.uid for p in game.players])))).scalars()}
-            if room.chat_id is None:
-                cfg = room.cfg
+            if room.chat_id is None and not room.cfg.get("community"):
+                cfg = room.cfg  # an admin's prize game
                 for p in game.players:
                     user = users.get(p.uid)
                     if user is None or p.kicked:
@@ -702,7 +798,7 @@ class MafiaEngine:
             await session.commit()
         result = {
             "winner": game.winner,
-            "winners": [{"seat": p.seat, "name": p.name, "uid": p.uid} for p in winners],
+            "winners": [{"seat": p.seat, "name": p.name, "uid": p.uid, "role": p.role, "solo": p.solo_win} for p in winners],
             "paid": paid,
             "players": [p.uid for p in game.players],
             "cancelled": False,
@@ -779,6 +875,10 @@ class MafiaEngine:
             "players_n": len(game.players), "alive_n": len(game.alive()),
             "mafia_n": len(game.alive_with(*rules.MAFIA_TEAM)) if room.status == MAFIA_RUNNING else None,
             "min_players": rules.MIN_PLAYERS, "v": room.version,
+            # v24.2: an everyone-game (no prizes): winners get the "free game" points (5+ players)
+            "community": bool(room.cfg.get("community")), "free_points": self.group_points_cached,
+            "free_min_players": GROUP_MIN_REWARD,
+            "roles": sorted({p.role for p in game.players if p.role}) if room.status == MAFIA_RUNNING else [],
         }
         tally = game.tally() if game.phase == VOTE else {}
         mafia_view = me is not None and room.status == MAFIA_RUNNING and me.team == rules.MAFIA
@@ -800,14 +900,18 @@ class MafiaEngine:
         if me is not None and room.status == MAFIA_RUNNING:
             action = None
             if me.alive and game.phase == NIGHT and me.role in rules.NIGHT_ROLES:
-                kind = {"don": "kill", "mafia": "kill", "doctor": "heal", "detective": "check"}[me.role]
-                target = {"kill": game.kills.get(me.uid), "heal": game.heal, "check": game.check}[kind]
+                kind = rules.ACTION_OF[me.role]
+                target = {"kill": game.kills.get(me.uid), "heal": game.heal, "check": game.check, "visit": game.visit,
+                          "maniac": game.maniac_kill}[kind]
                 action = {"kind": kind, "target": target}
             mine = {
                 "seat": me.seat, "role": me.role, "team": me.team, "alive": me.alive, "action": action,
                 "vote": game.votes.get(me.uid) if game.phase == VOTE else None,
                 "last_heal": game.last_heal if me.role == "doctor" else None,
-                "checks": [{"round": r, "seat": s, "mafia": m} for r, s, m in game.checks] if me.role == "detective" else [],
+                "last_visit": game.last_visit if me.role == "lover" else None,
+                "checks": [{"round": r, "seat": s, "role": role, "mafia": rules.team_of(role) == rules.MAFIA}
+                           for r, s, role in game.checks] if me.role == "detective" else [],
+                "notes": [{k: v for k, v in n.items() if k != "uid"} for n in game.notes if n["uid"] == me.uid][-10:],
             }
         elif me is not None:
             mine = {"seat": me.seat, "role": None, "alive": True}
@@ -821,7 +925,8 @@ class MafiaEngine:
         if room.result is not None:
             r = room.result
             result = {"winner": r.get("winner"), "cancelled": r.get("cancelled", False),
-                      "winners": [{"seat": w["seat"], "name": w["name"], "me": w["uid"] == user_id} for w in r.get("winners", [])],
+                      "winners": [{"seat": w["seat"], "name": w["name"], "me": w["uid"] == user_id, "role": w.get("role"),
+                                   "solo": w.get("solo", False)} for w in r.get("winners", [])],
                       "paid": r.get("paid", {}).get(user_id), "played": user_id in r.get("players", [])}
         return {
             "game": info, "players": players, "me": mine, "chat": chat,
@@ -842,6 +947,30 @@ class MafiaEngine:
         return [{"id": r.id, "title": r.title, "winner": r.winner, "group": r.chat_id is not None,
                  "ended": r.ended_at.isoformat() if r.ended_at else None, "rounds": r.rounds,
                  "winners": winners.get(r.id, [])} for r in rows]
+
+    async def top(self, session: AsyncSession, chat_id: int | None = None, limit: int = TOP_LIMIT,
+                  user_id: int | None = None) -> dict:
+        """v24.2 the best players: wins counted from the kept winners' rows (nothing else is stored).
+        chat_id: only that Telegram group; None: every game."""
+        conds = [MafiaPlayer.won.is_(True), MafiaGame.status == MAFIA_FINISHED]
+        if chat_id is not None:
+            conds.append(MafiaGame.chat_id == chat_id)
+        wins = func.count(MafiaPlayer.id).label("wins")
+        rows = (await session.execute(
+            select(MafiaPlayer.user_id, wins, func.max(MafiaPlayer.id).label("last"))
+            .join(MafiaGame, MafiaGame.id == MafiaPlayer.game_id).where(*conds)
+            .group_by(MafiaPlayer.user_id).order_by(wins.desc(), func.max(MafiaPlayer.id)).limit(limit))).all()
+        names = {}
+        if rows:
+            names = dict((await session.execute(select(MafiaPlayer.id, MafiaPlayer.name).where(
+                MafiaPlayer.id.in_([r.last for r in rows])))).all())
+        items = [{"place": i + 1, "name": names.get(r.last) or "", "wins": int(r.wins), "me": r.user_id == user_id}
+                 for i, r in enumerate(rows)]
+        mine = None
+        if user_id is not None:
+            mine = int(await session.scalar(select(func.count(MafiaPlayer.id)).join(
+                MafiaGame, MafiaGame.id == MafiaPlayer.game_id).where(*conds, MafiaPlayer.user_id == user_id)) or 0)
+        return {"items": items, "my_wins": mine}
 
 
 class AppFront:

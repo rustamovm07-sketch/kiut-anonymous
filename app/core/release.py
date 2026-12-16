@@ -7,12 +7,49 @@ Roadmap items are plans and ideas, not promises - the app labels them that way.
 
 from __future__ import annotations
 
-APP_VERSION = "v24"
-VERSION_LABEL = "24.0"
-RELEASED = "2026-12-15"
+APP_VERSION = "v24.2"
+VERSION_LABEL = "24.2"
+RELEASED = "2026-12-16"
+RELEASE_GO = ""  # the "what's new" message opens this part of the app ("" = the home screen)
 
 # Newest first. "date" only where it is known exactly.
 CHANGELOG: list[dict] = [
+    {
+        "version": "24.2",
+        "date": "2026-12-16",
+        "items": {
+            "uz": [
+                "🎭 Mafia — endi hamma boshlay oladi: «Oʻynash»ni bosing, 4 kishi yigʻilsa bot oʻzi boshlaydi",
+                "💃 Yangi rollar: Maʼshuqa, 🔪 Manyak, 🤡 Suitsid; Komissar aniq rolni biladi",
+                "✨ Animatsiyalar: tun va tong, rol kartasi ochilishi, gʻalabada konfetti; soʻnggi soʻz, reyting /mafia_top",
+                "👥 Guruhlarda: hamma /mafia bilan boshlaydi, mafiya tunda bot orqali yozishadi",
+                "📩 Anonim savollar: shaxsiy havolangizni storisga qoʻying — doʻstlaringiz kimligini bildirmasdan savol yozadi",
+                "👥 Havolangiz orqali qoʻshilgan har bir doʻstingiz uchun point",
+                "🛡 Hujumlardan himoya kuchaytirildi (ilova va server)",
+                "🛠 Adminlar uchun: «Xavfsizlik» boʻlimi, xabarni avval oʻziga sinash, jurnal qidiruvi",
+            ],
+            "ru": [
+                "🎭 Мафия — теперь начать может каждый: нажмите «Играть», бот начнёт, когда соберутся 4 человека",
+                "💃 Новые роли: Любовница, 🔪 Маньяк, 🤡 Самоубийца; Комиссар узнаёт точную роль",
+                "✨ Анимации: ночь и утро, открытие карты роли, конфетти для победителей; последнее слово, рейтинг /mafia_top",
+                "👥 В группах: любой начинает командой /mafia, мафия ночью переписывается через бота",
+                "📩 Анонимные вопросы: поставьте свою ссылку в сторис — друзья спросят, не называя себя",
+                "👥 Поинты за каждого друга, пришедшего по вашей ссылке",
+                "🛡 Усилена защита от атак (приложение и сервер)",
+                "🛠 Для админов: раздел «Безопасность», тестовая отправка рассылки себе, поиск по журналу",
+            ],
+            "en": [
+                "🎭 Mafia — anyone can start it now: tap “Play”, the bot starts once 4 people are in",
+                "💃 New roles: Lover, 🔪 Maniac, 🤡 Suicide; the Detective learns the exact role",
+                "✨ Animations: night and morning, the role card flip, confetti for winners; last words, top players /mafia_top",
+                "👥 In groups: anyone starts with /mafia, the mafia talks at night through the bot",
+                "📩 Anonymous questions: put your link in a story — friends ask without saying who they are",
+                "👥 Points for every friend who joins through your link",
+                "🛡 Stronger protection against attacks (app and server)",
+                "🛠 For admins: a “Security” section, test a broadcast on yourself, log search",
+            ],
+        },
+    },
     {
         "version": "24.0",
         "date": "2026-12-15",

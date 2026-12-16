@@ -20,6 +20,7 @@ from app.services import admin_service, billing_service, media_service, rewards_
 from app.services.errors import ServiceError
 from app.webapp.api import admin as admin_api
 from app.webapp.api import campus as campus_api
+from app.webapp.api import ask as ask_api
 from app.webapp.api import mafia as mafia_api
 from app.webapp.api import quests as quests_api
 from app.webapp.api import content as content_api
@@ -124,6 +125,36 @@ def create_app(
     app.state.mafia = hub.mafia
     app.router.add_event_handler("startup", hub.mafia.startup)
     app.router.add_event_handler("shutdown", hub.mafia.shutdown)
+
+    # v24 protection: flood / failed-login limits per IP, body size, the error list for admins
+    from app.core.guard import ERRORS, MAX_BODY, Guard, install_error_counter
+
+    guard = getattr(hub, "guard", None) or Guard(settings.guard_requests_per_minute, settings.guard_auth_fails_per_minute,
+                                                  settings.guard_block_minutes * 60)
+    hub.guard = guard
+    app.state.guard = guard
+    install_error_counter()
+
+    @app.middleware("http")
+    async def protect(request: Request, call_next):
+        path = request.url.path
+        if not path.startswith(("/api/", "/media/")):
+            return await call_next(request)  # the page and static files: cheap, cached by Telegram
+        ip = request.client.host if request.client else None
+        if guard.blocked(ip):
+            return JSONResponse({"detail": "blocked"}, status_code=429, headers={"Retry-After": "600"})
+        if not guard.hit(ip):
+            return JSONResponse({"detail": "throttled"}, status_code=429, headers={"Retry-After": "600"})
+        length = request.headers.get("content-length")
+        if length is not None and (not length.isdigit() or int(length) > MAX_BODY):
+            guard.too_big()
+            return JSONResponse({"detail": "too_large"}, status_code=413)
+        response = await call_next(request)
+        if response.status_code == 401:
+            guard.auth_failed(ip)
+        return response
+
+    app.state.errors = ERRORS
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
@@ -290,7 +321,7 @@ def create_app(
     # app/webapp/api/dating.py and the dating tables are kept untouched, so it can come back
     # without losing anyone's profile.
     modules = [me_api, content_api, admin_api, social_api, stories_api, support_api, groups_api, shop_api, campus_api, quests_api,
-               mafia_api]
+               mafia_api, ask_api]
     if settings.dating_enabled:
         from app.webapp.api import dating as dating_api
 
@@ -300,6 +331,10 @@ def create_app(
 
     @app.websocket("/ws")
     async def websocket(ws: WebSocket):
+        ip = ws.client.host if ws.client else None
+        if guard.blocked(ip) or not guard.hit(ip):
+            await ws.close(code=1008)  # policy violation: this address is blocked for a while
+            return
         await hub.serve(ws)
 
     @app.exception_handler(Exception)

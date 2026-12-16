@@ -73,6 +73,8 @@ class Broadcast(Base):
     admin_telegram_id: Mapped[int] = mapped_column(BigInteger)
     segment: Mapped[str] = mapped_column(String(32))
     texts: Mapped[str] = mapped_column(Text)  # JSON {"uz": "...", "ru": "...", "en": "..."}
+    # v24: an "Open the app" button under the message ("" = none, else the ?go= part: app / mafia / quests ...)
+    button: Mapped[str] = mapped_column(String(16), default="", server_default="")
     status: Mapped[str] = mapped_column(String(16), default="running")
     total: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     sent: Mapped[int] = mapped_column(Integer, default=0, server_default="0")

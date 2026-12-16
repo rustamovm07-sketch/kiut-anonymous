@@ -85,12 +85,21 @@ async def get_or_create(
         return user, False
 
     referred_by_id = None
+    ask_token = None
     if referral_payload and referral_payload.startswith("ref_"):
         code = referral_payload[4:]
         if is_valid_referral_code(code):
             referrer = await user_repo.get_by_referral_code(session, code)
             if referrer is not None:
                 referred_by_id = referrer.id
+    elif referral_payload and referral_payload.startswith("q_"):
+        # v24.1: a new person who came through someone's "anonymous questions" link is their
+        # invited friend (the usual referral reward once they register)
+        from app.services import ask_service
+
+        link = await ask_service.by_token(session, referral_payload[2:])
+        if link is not None:
+            referred_by_id, ask_token = link.user_id, link.token
 
     user = User(
         telegram_id=telegram_id,
@@ -109,6 +118,10 @@ async def get_or_create(
             raise
         return existing, False
     logger.info("new user registered id=%s referred_by=%s", user.id, referred_by_id)
+    if ask_token is not None:
+        from app.services import ask_service
+
+        await ask_service.count_joined(session, ask_token)
     if referred_by_id is not None:
         from app.services import rewards_service
 

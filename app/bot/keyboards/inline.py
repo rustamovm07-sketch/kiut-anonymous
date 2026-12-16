@@ -2,6 +2,7 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
 from app.bot.keyboards.callbacks import (
     AdminReportCB,
+    AskCB,
     AttendCB,
     ContactCB,
     GroupAnonCB,
@@ -58,6 +59,8 @@ def main_menu(lang: str, url: str, staff: bool = False) -> InlineKeyboardMarkup:
     rows: list[list[InlineKeyboardButton]] = []
     if url:
         rows.append([_web(t(lang, "btn_open_app"), url)])
+    # v24.1: the personal "anonymous questions" link - the button people share the most
+    rows.append([InlineKeyboardButton(text=t(lang, "btn_ask"), callback_data=AskCB(action="mine").pack())])
     if url:  # v23 bonus quests (points / Premium / gifts), v24 Mafia (the game page in the app)
         rows.append([_menu(t(lang, "btn_quests"), "quests"), _web(t(lang, "btn_mafia"), url, "mafia")])
     else:
@@ -126,6 +129,54 @@ def attendance_menu(lang: str, url: str, pending: list[dict]) -> InlineKeyboardM
 
 def _qb(text: str, action: str, item: int = 0) -> InlineKeyboardButton:
     return InlineKeyboardButton(text=text, callback_data=QuestCB(action=action, item=item).pack())
+
+
+def share_url(link: str, text: str) -> str:
+    from urllib.parse import quote
+
+    return f"https://t.me/share/url?url={quote(link, safe='')}&text={quote(text, safe='')}"
+
+
+def ask_mine(lang: str, url: str, link: str) -> InlineKeyboardMarkup:
+    """v24.1 under "your link": share it (Telegram share sheet) and open the inbox in the app."""
+    rows = []
+    if link:
+        rows.append([InlineKeyboardButton(text=t(lang, "btn_ask_share"), url=share_url(link, t(lang, "ask_share_text")))])
+    if url:
+        rows.append([_web(t(lang, "btn_ask_inbox"), url, "ask")])
+    rows.append([_menu(t(lang, "btn_back"), "home")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def ask_cancel(lang: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text=t(lang, "btn_cancel"), callback_data=AskCB(action="cancel").pack())]])
+
+
+def ask_after_send(lang: str, token: str) -> InlineKeyboardMarkup:
+    """After sending: the viral step - get your own link - or write once more."""
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text=t(lang, "btn_ask_get_mine"), callback_data=AskCB(action="mine").pack())],
+        [InlineKeyboardButton(text=t(lang, "btn_ask_again"), callback_data=AskCB(action="again", token=token).pack())],
+    ])
+
+
+def ask_new(lang: str, url: str, question_id: int) -> InlineKeyboardMarkup:
+    """Under a new anonymous question (to its owner): answer, block the writer, report."""
+    rows = [
+        [InlineKeyboardButton(text=t(lang, "btn_ask_reply"), callback_data=AskCB(action="reply", item=question_id).pack())],
+        [InlineKeyboardButton(text=t(lang, "btn_ask_block"), callback_data=AskCB(action="block", item=question_id).pack()),
+         InlineKeyboardButton(text=t(lang, "btn_ask_report"), callback_data=AskCB(action="report", item=question_id).pack())],
+    ]
+    if url:
+        rows.append([_web(t(lang, "btn_ask_inbox"), url, "ask")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def ask_answered(lang: str) -> InlineKeyboardMarkup:
+    """Under an answer (to the writer): the viral step again."""
+    return InlineKeyboardMarkup(inline_keyboard=[[
+        InlineKeyboardButton(text=t(lang, "btn_ask_get_mine"), callback_data=AskCB(action="mine").pack())]])
 
 
 def quest_reminder(lang: str, url: str) -> InlineKeyboardMarkup:

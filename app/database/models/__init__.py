@@ -187,5 +187,6 @@ from app.database.models.mafia import (
     MafiaPlayer,
     MassGift,
 )
+from app.database.models.ask import ASK_ANSWERED, ASK_HIDDEN, ASK_NEW, ASK_READ, AskBlock, AskLink, AskMessage
 
 __all__ =[name for name in dir() if not name.startswith("_")]

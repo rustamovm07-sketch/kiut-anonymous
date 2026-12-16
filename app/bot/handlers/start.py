@@ -64,6 +64,17 @@ async def cmd_start(
         await cleanup.delete()
     except Exception:
         pass
+    if payload == "mafia":
+        # v24.2: "play Mafia with me" links -> straight into the game page
+        url = get_settings().webapp_url
+        await message.answer(t(lang, "mafia_private"), reply_markup=inline.open_app(lang, inline.app_url(url, "mafia")))
+        return
+    if payload and payload.startswith("q_"):
+        # v24.1: someone's "anonymous questions" link
+        from app.bot.handlers.ask import start_ask
+
+        await start_ask(message, state, session, user, payload[2:], lang)
+        return
     if payload and payload.startswith("ga_"):
         # v8: "write anonymously to the group" button from a group chat.
         from app.bot.handlers.group import start_anon

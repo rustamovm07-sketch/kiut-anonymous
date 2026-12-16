@@ -91,6 +91,11 @@ class Settings(BaseSettings):
     # Only allowed when the server listens on localhost.
     webapp_dev_mode: bool = False
     chat_reconnect_grace_seconds: int = Field(default=60, ge=5)
+    # v24 protection (app/core/guard.py): per IP and minute; a university Wi-Fi shares one address
+    guard_requests_per_minute: int = Field(default=2400, ge=60)
+    guard_auth_fails_per_minute: int = Field(default=60, ge=5)
+    guard_block_minutes: int = Field(default=15, ge=1, le=1440)
+    backup_dir: str = "/opt/kiut/backups"  # shown in the admin "Security" section (read only)
 
     # v21: the dating section is hidden; its code and data stay. true = the /api/dating endpoints come back
     # (the Mini App no longer shows a dating tab either way).

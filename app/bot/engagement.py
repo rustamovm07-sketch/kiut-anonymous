@@ -18,7 +18,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import Settings
-from app.core.release import APP_VERSION  # one place for the version (also shown in the app)
+from app.core.release import APP_VERSION, RELEASE_GO  # one place for the version (also shown in the app)
 from app.core.text import TASHKENT_TZ, tashkent_date
 from app.database.base import utcnow
 from app.database.models import AppConfig, ProfileView, User
@@ -57,7 +57,9 @@ async def announce_release(notifier, sf: async_sessionmaker[AsyncSession], setti
         )).scalars())
     gap = 1 / max(1, settings.broadcast_rate_per_second)
     for uid in ids:
-        await notifier.send_now(uid, f"notify_whats_new_{APP_VERSION}", premium_price=settings.premium_stars_price,
+        # v24.1: the button opens the release's main new part of the app (release.RELEASE_GO)
+        await notifier.send_now(uid, f"notify_whats_new_{APP_VERSION}", go=RELEASE_GO or None,
+                                premium_price=settings.premium_stars_price,
                                 searches=settings.free_hourly_searches, history_free=settings.chat_history_hours,
                                 history_premium_days=round(settings.chat_history_hours_premium / 24))
         await asyncio.sleep(gap)

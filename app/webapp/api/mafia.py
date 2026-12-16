@@ -48,6 +48,19 @@ def build(deps: Deps) -> APIRouter:
         engine.watch(user.id, host(user))
         return state(user)
 
+    @router.post("/mafia/play")
+    async def mafia_play(user: User = Depends(deps.member), session: AsyncSession = Depends(deps.session)):
+        """v24.2: everyone may play - join the open game or open one (the bot hosts it)."""
+        prof = await profile_service.get_profile(session, user.id)
+        name = prof.nickname if prof is not None and prof.nickname else ""
+        await engine.play(user, name)
+        engine.watch(user.id, host(user))
+        return state(user)
+
+    @router.get("/mafia/top")
+    async def mafia_top(user: User = Depends(deps.member), session: AsyncSession = Depends(deps.session)):
+        return await engine.top(session, user_id=user.id)
+
     @router.post("/mafia/leave")
     async def mafia_leave(user: User = Depends(deps.member)):
         await engine.leave(APP, user.id)

@@ -68,6 +68,7 @@ MAX_IMAGE_BYTES = 1_500_000
 MAX_PENDING = 300
 MAX_PENDING_BYTES = 12 * 1024 * 1024  # media kept for one offline person
 AUTH_TIMEOUT = 10
+MAX_CONNS_PER_USER = 5  # v24
 TYPING_INTERVAL = 2.0
 REACTIONS = ("❤️", "😂", "😮", "😢", "🔥", "👍")
 UNSEND_WINDOW = 3600  # seconds a sender can take a message back
@@ -197,6 +198,7 @@ class Connection:
     ws: WebSocket
     user_id: int
     send_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    opened: float = field(default_factory=time.monotonic)  # v24: the oldest is closed first
 
     async def send(self, payload: dict[str, Any]) -> bool:
         if self.ws.client_state != WebSocketState.CONNECTED:
@@ -431,6 +433,9 @@ class ChatHub:
                 raise ValueError("auth expected")
             identity = self._authenticate(str(message.get("auth", "")))
         except Exception:
+            guard = getattr(self, "guard", None)
+            if guard is not None:  # v24: many failed logins from one address -> it is blocked for a while
+                guard.auth_failed(ws.client.host if ws.client else None)
             await self._reject(ws, "auth")
             return
 
@@ -448,6 +453,14 @@ class ChatHub:
             await self._prefs_for(user_id, session)
 
         conn = Connection(ws=ws, user_id=user_id)
+        # v24: at most MAX_CONNS_PER_USER open sockets per person (phone + computer + a few tabs);
+        # the oldest one is closed with 4003 (the app does not reconnect it) - one account cannot
+        # pile up thousands of sockets.
+        while len(self._conns.get(user_id, ())) >= MAX_CONNS_PER_USER:
+            oldest = min(self._conns[user_id], key=lambda c: c.opened)  # a set has no order
+            self._conns[user_id].discard(oldest)
+            with contextlib.suppress(Exception):
+                await oldest.ws.close(code=4003)
         was_offline = not self._conns.get(user_id)
         # "ready" is always the first frame: events for this person that come while the
         # snapshot is built wait on the lock and follow it (the client upserts chats anyway).

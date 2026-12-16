@@ -19,6 +19,8 @@
     ['quests', 'star', 'quests'],
     // v24 (mafia.js): the Mafia game (host it, group rewards, past games) and "gift to everyone"
     ['mafia', 'users', 'mafia'], ['giftall', 'gift', 'gift_all'],
+    // v24 audit: system health, protection counters, blocked addresses, recent errors
+    ['security', 'shield', 'security'],
   ];
   let perms = [];
   let navEl = null;
@@ -73,7 +75,7 @@
             if (x.dataset.key === key) nav.scrollTo({ left: x.offsetLeft - (nav.clientWidth - x.offsetWidth) / 2, behavior: 'smooth' });
           });
           view.textContent = '';
-          const own = ({ stats, queue, reports, support, users, growth, payments, announce, ads, broadcast, logs, allchats: allChats, maintenance })[key];
+          const own = ({ stats, queue, reports, support, users, growth, payments, announce, ads, broadcast, logs, allchats: allChats, maintenance, security })[key];
           const campusView = K.adminCampus && K.adminCampus[key];
           (own || campusView)(view, perms);
         };
@@ -1149,6 +1151,14 @@
         k.append(el('b', null, value), el('small', null, label));
         return k;
       };
+      if (d.ask) {
+        // v24.1 anonymous questions: how the personal links spread
+        kpis.append(
+          kpi('📩 ' + num(d.ask.links), S('app_admin_ask_links')),
+          kpi(num(d.ask.questions) + ' · +' + num(d.ask.questions_24h), S('app_admin_ask_questions')),
+          kpi('👥 ' + num(d.ask.joined), S('app_admin_ask_joined')),
+        );
+      }
       kpis.append(
         kpi(num(d.referrals.qualified) + ' / ' + num(d.referrals.invited), S('app_admin_growth_invites')),
         kpi(num(d.referrals.gifts), S('app_admin_growth_gifts', { days: d.referrals.gift_days })),
@@ -1318,12 +1328,32 @@
         view.appendChild(ui.field(lang.toUpperCase(), areas[lang]));
       });
       view.appendChild(el('small', 'fine', S('app_admin_bc_hint')));
-      const send = ui.button(S('app_admin_bc_send'), 'btn--primary btn--block', () => {
+      // v24: an "Open" button under the message (which part of the app it opens)
+      let button = '';
+      view.appendChild(el('span', 'field__label', S('app_admin_bc_button')));
+      view.appendChild(ui.chips(['', 'app', 'mafia', 'quests', 'premium', 'planner', 'events'].map((b) => [b, S('app_admin_bc_btn_' + (b || 'none'))]),
+        button, (v) => { button = v; }));
+      const collect = () => {
         const texts = {};
         Object.keys(areas).forEach((l) => { const v = areas[l].input.value.trim(); if (v) texts[l] = v; });
-        if (!Object.keys(texts).length) { toast(S('app_err_too_short'), 'error'); return; }
+        if (!Object.keys(texts).length) { toast(S('app_err_too_short'), 'error'); return null; }
+        return texts;
+      };
+      // v24: try it on yourself first - the message comes exactly as people will get it
+      const test = ui.button(S('app_admin_bc_test'), 'btn--soft btn--block', () => {
+        const texts = collect();
+        if (!texts) return;
+        ui.busy(test, async () => {
+          const r = await api('/api/admin/broadcasts/test', { segment, texts, button });
+          toast(S(r.ok ? 'app_admin_bc_test_ok' : 'app_admin_bc_test_fail'), r.ok ? 'success' : 'error');
+        });
+      }, 'eye');
+      view.appendChild(test);
+      const send = ui.button(S('app_admin_bc_send'), 'btn--primary btn--block', () => {
+        const texts = collect();
+        if (!texts) return;
         K.confirmSheet(S('app_admin_bc_send'), S('app_admin_bc_confirm', { n: data.segments[segment] }), S('app_admin_bc_send'), false, () => ui.busy(send, async () => {
-          await api('/api/admin/broadcasts', { segment, texts });
+          await api('/api/admin/broadcasts', { segment, texts, button });
           haptic('success');
           toast(S('app_admin_bc_started'), 'success');
           broadcast(view);
@@ -1346,22 +1376,117 @@
 
   /* ------------------------------------------------------------- logs */
 
-  async function logs(view) {
+  // v24: search (action, details, admin / user id) and "load more"
+  async function logs(view, query) {
     loading(view);
-    try {
-      const data = await api('/api/admin/logs');
-      view.textContent = '';
-      if (!data.items.length) { view.appendChild(ui.empty('list', S('app_admin_no_logs'))); return; }
-      const list = el('div', 'logs');
-      data.items.forEach((l) => {
-        const r = el('div', 'log');
-        r.appendChild(el('b', null, l.action));
-        r.appendChild(el('span', null, (l.admin ? 'admin ' + l.admin : 'system') + (l.target ? ' → #' + l.target : '') + (l.details ? ' · ' + l.details : '')));
-        r.appendChild(el('small', null, K.fmtShortDate(l.created) + ' ' + K.fmtTime(new Date(l.created).getTime())));
-        list.appendChild(r);
+    query = typeof query === 'string' ? query : '';  // sections are called as (view, perms)
+    view.textContent = '';
+    const search = ui.textInput(query, 64, S('app_admin_logs_search'));
+    search.type = 'search';
+    let timer = null;
+    search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => paint(search.value.trim(), null, true), 400); });
+    const list = el('div', 'logs');
+    view.append(search, list);
+
+    async function paint(q, before, fresh) {
+      if (fresh) { list.textContent = ''; list.appendChild(ui.skeleton(2)); }
+      try {
+        const data = await api('/api/admin/logs?q=' + encodeURIComponent(q || '') + (before ? '&before=' + before : ''));
+        if (fresh) list.textContent = '';
+        const old = list.querySelector('.logs__more');
+        if (old) old.remove();
+        if (fresh && !data.items.length) { list.appendChild(ui.empty('list', S('app_admin_no_logs'))); return; }
+        data.items.forEach((l) => {
+          const r = el('div', 'log');
+          r.appendChild(el('b', null, l.action));
+          r.appendChild(el('span', null, (l.admin ? 'admin ' + l.admin : 'system') + (l.target ? ' → #' + l.target : '') + (l.details ? ' · ' + l.details : '')));
+          r.appendChild(el('small', null, K.fmtShortDate(l.created) + ' ' + K.fmtTime(new Date(l.created).getTime())));
+          list.appendChild(r);
+        });
+        if (data.next) {
+          const more = ui.button(S('app_load_more'), 'btn--ghost btn--block logs__more', () => paint(q, data.next, false));
+          list.appendChild(more);
+        }
+      } catch (err) { if (fresh) list.textContent = ''; ui.showError(err); }
+    }
+    paint(query, null, true);
+  }
+
+  /* ------------------------------------------------- v24 security / system health */
+
+  function duration(sec) {
+    sec = Math.max(0, sec | 0);
+    const d = Math.floor(sec / 86400);
+    const h = Math.floor((sec % 86400) / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    return (d ? d + S('app_sec_d') + ' ' : '') + h + S('app_sec_h') + ' ' + m + S('app_sec_m');
+  }
+
+  async function security(view) {
+    loading(view);
+    let d;
+    try { d = await api('/api/admin/system'); } catch (err) { fail(view, err); return; }
+    view.textContent = '';
+    const ok = (good) => (good ? '✅ ' : '⚠️ ');
+    view.appendChild(kvCard('🖥 ' + S('app_sec_system'), [
+      [S('app_sec_version'), d.version + ' · Python ' + d.python],
+      [S('app_sec_uptime'), duration(d.uptime_seconds)],
+      [S('app_sec_memory'), (d.memory_mb != null ? d.memory_mb + ' MB' : '—') + (d.memory_available_mb != null ? ' · ' + S('app_sec_free') + ' ' + num(d.memory_available_mb) + ' MB' : '')],
+      [S('app_sec_disk'), ok(d.disk.used_percent < 85) + d.disk.used_percent + '% · ' + S('app_sec_free') + ' ' + bytes(d.disk.free)],
+      [S('app_admin_storage_db'), bytes(d.database_bytes)],
+      [S('app_sec_online'), num(d.online) + ' · ' + S('app_sec_sockets', { n: d.sockets })],
+      [S('app_sec_mafia'), num(d.mafia_rooms)],
+    ]));
+    const b = d.backups || {};
+    view.appendChild(kvCard('💾 ' + S('app_sec_backups'), b.available ? [
+      [S('app_sec_backups_last'), ok(b.ok) + (b.last ? K.fmtShortDate(b.last) + ' ' + K.fmtTime(new Date(b.last).getTime()) + ' · ' + S('app_sec_hours_ago', { n: b.last_age_hours }) : '—')],
+      [S('app_sec_backups_count'), num(b.count) + ' · ' + bytes(b.bytes)],
+    ] : [[S('app_sec_backups'), S('app_sec_backups_na')]]));
+    const s = d.settings || {};
+    view.appendChild(kvCard('⚙️ ' + S('app_sec_settings'), [
+      [S('app_sec_dev_mode'), ok(!s.dev_mode) + S(s.dev_mode ? 'app_sec_on' : 'app_sec_off')],
+      [S('app_sec_block_links'), ok(s.block_links) + S(s.block_links ? 'app_sec_on' : 'app_sec_off')],
+      [S('app_sec_premod'), S(s.premoderation ? 'app_sec_on' : 'app_sec_off')],
+    ]));
+    const g = d.guard;
+    if (g) {
+      view.appendChild(kvCard('🛡 ' + S('app_sec_guard'), [
+        [S('app_sec_requests'), num(g.requests_1h)],
+        [S('app_sec_auth_fail'), num(g.auth_fail_1h)],
+        [S('app_sec_flood'), ok(!g.flood_1h) + num(g.flood_1h)],
+        [S('app_sec_refused'), num(g.refused_1h)],
+        [S('app_sec_too_big'), num(g.too_big_1h)],
+      ]));
+      view.appendChild(el('p', 'fine', S('app_sec_limits', { n: num(g.limits.per_minute), f: g.limits.auth_fail, m: g.limits.block_minutes, mb: g.limits.max_body_mb })));
+      view.appendChild(el('div', 'section-title', '🚫 ' + S('app_sec_blocked') + ' · ' + g.blocked.length));
+      if (!g.blocked.length) view.appendChild(el('p', 'muted page-sub', S('app_sec_blocked_none')));
+      g.blocked.forEach((x) => {
+        const row = el('div', 'card adm-kv');
+        const r = el('div', 'kv');
+        r.append(el('span', null, x.ip + ' · ' + S('app_sec_reason_' + x.reason) + ' · ' + S('app_sec_left', { n: Math.ceil(x.left / 60) })));
+        const un = ui.button(S('app_sec_unblock'), 'btn--soft btn--sm', () => ui.busy(un, async () => {
+          await api('/api/admin/system/unblock', { ip: x.ip });
+          toast(S('app_saved'), 'success');
+          security(view);
+        }));
+        r.appendChild(un);
+        row.appendChild(r);
+        view.appendChild(row);
       });
-      view.appendChild(list);
-    } catch (err) { fail(view, err); }
+    }
+    view.appendChild(el('div', 'section-title', (d.errors_24h ? '⚠️ ' : '✅ ') + S('app_sec_errors', { n: d.errors_24h })));
+    if (!d.errors.length) view.appendChild(el('p', 'muted page-sub', S('app_sec_errors_none')));
+    const list = el('div', 'logs');
+    d.errors.forEach((e) => {
+      const r = el('div', 'log');
+      r.appendChild(el('b', null, e.logger));
+      r.appendChild(el('span', null, e.text));
+      r.appendChild(el('small', null, K.fmtTime(e.ts * 1000)));
+      list.appendChild(r);
+    });
+    view.appendChild(list);
+    view.appendChild(el('p', 'fine', S('app_sec_note')));
+    view.appendChild(ui.button(S('app_sec_refresh'), 'btn--ghost btn--block', () => security(view), 'refresh'));
   }
 
   /* ------------------------------------------------ v17 staff chats */

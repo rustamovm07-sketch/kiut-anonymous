@@ -178,7 +178,7 @@ async def test_bot_quest_screen_and_buttons(session):
     reminder = [b.callback_data for row in inline.quest_reminder("ru", "https://example.org/app").inline_keyboard for b in row if b.callback_data]
     assert reminder == ["q:list:0", "q:mute:0"]
     home = [b.callback_data for row in inline.main_menu("en", "https://example.org/app").inline_keyboard for b in row if b.callback_data]
-    assert home[0] == "m:quests"
+    assert home[:2] == ["ak:mine:0:", "m:quests"]  # v24.1: anonymous questions first, then the quests
 
 
 def test_quest_texts_and_assets():

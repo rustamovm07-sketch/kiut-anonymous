@@ -21,6 +21,14 @@ class MafiaCB(CallbackData, prefix="mf"):
     seat: int = 0
 
 
+class AskCB(CallbackData, prefix="ak"):
+    """v24.1 anonymous questions: mine | again (token) | cancel | reply / block / report (item = question id)."""
+
+    action: str
+    item: int = 0
+    token: str = ""
+
+
 class MenuCB(CallbackData, prefix="m"):
     """v7 bot menu: help | settings | contact | rules | privacy | home | lang:<code> | notif:<kind>."""
 

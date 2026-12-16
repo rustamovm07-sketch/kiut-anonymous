@@ -75,14 +75,14 @@ async def setup_bot_ui(bot: Bot, settings: Settings) -> None:
     def commands(lang: str) -> list[BotCommand]:
         return [
             BotCommand(command=name, description=t(lang, f"cmd_{name}"))
-            for name in ("start", "mafia", "bonus", "today", "week", "deadlines", "attendance", "news", "events", "help", "faq",
-                         "contact", "settings", "about", "rules", "privacy")
+            for name in ("start", "ask", "mafia", "bonus", "today", "week", "deadlines", "attendance", "news", "events", "help",
+                         "faq", "contact", "settings", "about", "rules", "privacy")
         ]
 
     def group_commands(lang: str) -> list[BotCommand]:
         return [
             BotCommand(command=name, description=t(lang, f"cmd_group_{name}"))
-            for name in ("mafia", "mafia_next", "mafia_stop", "anon", "poll", "top", "kiut")
+            for name in ("mafia", "mafia_top", "mafia_next", "mafia_stop", "anon", "poll", "top", "kiut")
         ]
 
     for lang in SUPPORTED_LANGUAGES:
@@ -253,6 +253,7 @@ async def run_bot(settings: Settings) -> None:
             ws_ping_interval=20,
             ws_ping_timeout=20,
             timeout_graceful_shutdown=5,  # open WebSockets do not hold a restart for long
+            server_header=False,  # v24.2: do not tell the world which server software runs here
         )
     )
 

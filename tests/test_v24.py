@@ -60,12 +60,14 @@ def test_night_kill_heal_check_and_don_decides():
     game.act(don.uid, 6)  # the Don's choice is the kill
     game.act(doctor.uid, 5)  # saves the wrong one
     res = game.act(det.uid, 2)
-    assert res == {"check": 2, "mafia": True}
+    assert res == {"check": 2}  # the answer comes in the morning
     with pytest.raises(MafiaError):
         game.act(det.uid, 1)  # one check a night
     assert game.night_done()
     game.advance()
     assert not game.by_seat(6).alive and game.by_seat(5).alive
+    assert game.checks == [(1, 2, "mafia")] and game.notes[-1] == {"uid": det.uid, "k": "check", "round": 1, "seat": 2,
+                                                                     "name": "P2", "role": "mafia"}
     assert game.phase == DAY and [e["k"] for e in game.events[-2:]] == ["kill", "day"]
     assert game.events[-2]["role"] == "civilian"
 
@@ -219,7 +221,7 @@ def test_app_game_host_privacy_rewards_and_cleanup(tmp_path):
         seat_of = {p.uid: p.seat for p in app.state.mafia.rooms["app"].game.players}
         det = by_role["detective"][0]
         res = client.post("/api/mafia/act", headers=H(tg_of[det]), json={"seat": seat_of[don]}).json()
-        assert res["move"] == {"check": seat_of[don], "mafia": True}
+        assert res["move"] == {"check": seat_of[don]}  # the answer comes in the morning
         assert client.post("/api/mafia/act", headers=H(tg_of[civ]), json={"seat": seat_of[don]}).json()["detail"] == "mafia_no_action"
         client.post("/api/mafia/act", headers=H(tg_of[don]), json={"seat": seat_of[det]})
         st = client.post("/api/admin/mafia/next", headers=H(ADMIN), json={}).json()  # the host skips the rest
@@ -509,6 +511,81 @@ def test_gift_to_everyone(tmp_path):
     assert last == top  # moved forward with the gifts (a restart continues from here)
 
 
+# ------------------------------------------------------------------ v24 audit: protection, admin tools
+
+def test_guard_rules():
+    from app.core.guard import Guard, mask
+
+    g = Guard(per_minute=5, auth_fail_limit=2, block_seconds=60)
+    assert all(g.hit("1.1.1.1") for _ in range(5))
+    assert not g.hit("1.1.1.1") and g.blocked("1.1.1.1")  # flood -> blocked
+    assert g.stats()["blocked"][0]["reason"] == "flood" and g.stats()["flood_1h"] == 1
+    assert g.unblock("1.1.1.1") and not g.blocked("1.1.1.1")
+    for _ in range(3):
+        g.auth_failed("2.2.2.2")
+    assert g.blocked("2.2.2.2") and g.stats()["auth_fail_1h"] == 3
+    assert g.hit("3.3.3.3") and not g.blocked("3.3.3.3")  # others are not touched
+    assert mask("token 123456789:AAAbbbCCCdddEEEfffGGGhhhIIIjjjKKK0 leaked") == "token <token> leaked"
+
+
+def test_protection_admin_security_logs_and_broadcast_test(tmp_path):
+    bot = FakeBot()
+    notifier = RecordingNotifier(bot)
+    app, _ = make_web(tmp_path, notifier=notifier, admin_ids=str(ADMIN), guard_auth_fails_per_minute=5)
+    with TestClient(app) as client:
+        register(client, ADMIN)
+        mod = register(client, 6)
+        client.post(f"/api/admin/users/{mod['id']}/role", headers=H(ADMIN), json={"role": "moderator"})
+
+        # a too large request is refused before it is read
+        r = client.post("/api/mafia/say", headers=H(ADMIN), content=b"x" * (12 * 1024 * 1024 + 1))
+        assert r.status_code == 413
+        # the admin "Security" section (admins only)
+        assert client.get("/api/admin/system", headers=H(6)).status_code == 403
+        sysinfo = client.get("/api/admin/system", headers=H(ADMIN)).json()
+        assert sysinfo["version"] and sysinfo["guard"]["too_big_1h"] == 1 and isinstance(sysinfo["errors_24h"], int)
+        assert sysinfo["settings"]["dev_mode"] is True and "disk" in sysinfo and "backups" in sysinfo
+
+        # many rejected logins from one address -> the address is blocked, the admin unblocks it
+        for _ in range(6):
+            assert client.get("/api/profile", headers={"Authorization": "tma bad"}).status_code == 401
+        r = client.get("/api/profile", headers=H(ADMIN))
+        assert r.status_code == 429 and r.json()["detail"] == "blocked"
+        app.state.guard.unblock("testclient")
+        blocked = client.get("/api/admin/system", headers=H(ADMIN)).json()["guard"]
+        assert blocked["auth_fail_1h"] >= 6 and blocked["blocked"] == []
+        assert client.post("/api/admin/system/unblock", headers=H(ADMIN), json={"ip": "9.9.9.9"}).json() == {"ok": False}
+
+        # broadcast: try it on yourself first (exactly as typed, with the chosen button)
+        r = client.post("/api/admin/broadcasts/test", headers=H(ADMIN), json={"texts": {"uz": "Salom <b>hammaga</b>"}, "button": "mafia"})
+        assert r.json() == {"ok": True}
+        assert bot.sent[-1][0] == ADMIN and bot.sent[-1][2] == "Salom <b>hammaga</b>"
+        assert client.post("/api/admin/broadcasts/test", headers=H(ADMIN), json={"texts": {"uz": "x"}, "button": "hack"}).status_code == 400
+        assert client.post("/api/admin/broadcasts/test", headers=H(6), json={"texts": {"uz": "x"}}).status_code == 403
+
+        # admin log: search and "load more"
+        found = client.get("/api/admin/logs?q=unblock", headers=H(ADMIN)).json()
+        assert found["items"] and all("unblock" in i["action"] for i in found["items"]) and found["next"] is None
+        assert client.get("/api/admin/logs?q=set_role", headers=H(ADMIN)).json()["items"][0]["target"] == mod["id"]
+
+
+def test_ws_connections_per_user_capped(tmp_path):
+    from starlette.websockets import WebSocketDisconnect
+
+    from app.webapp.hub import MAX_CONNS_PER_USER
+    from tests.test_webapp import close, connect
+
+    app, _ = make_web(tmp_path)
+    with TestClient(app) as client:
+        register(client, 41)
+        socks = [connect(client, 41) for _ in range(MAX_CONNS_PER_USER)]
+        extra = connect(client, 41)  # one too many: the oldest socket is closed
+        with pytest.raises(WebSocketDisconnect) as exc:
+            socks[0][1].receive_json()
+        assert exc.value.code == 4003
+        close(*[s[0] for s in socks], extra[0])  # the closed one too (its client side must end)
+
+
 # ------------------------------------------------------------------ texts, links, assets
 
 def test_texts_commands_and_assets():
@@ -536,6 +613,6 @@ def test_texts_commands_and_assets():
     planner = (ROOT / "app/webapp/static/planner.js").read_text(encoding="utf-8")
     assert "https://cabinet.kiut.uz/app/" in planner and "uz.newcabinet.kiut" in planner
     main = (ROOT / "app/bot/main.py").read_text(encoding="utf-8")
-    assert '"mafia", "mafia_next", "mafia_stop"' in main
+    assert '"mafia", "mafia_top", "mafia_next", "mafia_stop"' in main
     for name in ("mafia", "group_mafia", "group_mafia_next", "group_mafia_stop"):
         assert f"cmd_{name}" in LOCALES["ru"]

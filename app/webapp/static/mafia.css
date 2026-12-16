@@ -126,3 +126,111 @@
   .mf-timer.is-low { animation: none; }
   .mf-hero { transition: none; }
 }
+
+/* ------------------------------------------------------------------ v24.2: more Mafia */
+
+.cp-module--mafia { background: linear-gradient(135deg, #2B1055 0%, #7597DE 100%) !important; color: #fff !important; border-color: transparent !important; }
+.cp-module--mafia small { color: rgba(255, 255, 255, .85) !important; }
+.cp-module--mafia .cp-module__icon { background: rgba(255, 255, 255, .2) !important; color: #fff !important; }
+
+.mf-home.is-live .daily__icon { animation: mf-glow 2.4s ease-in-out infinite; }
+@keyframes mf-glow { 50% { box-shadow: 0 0 0 6px rgba(117, 151, 222, .25); } }
+.mf-hero__masks { font-size: 44px; line-height: 1; animation: mf-float 3s ease-in-out infinite; }
+@keyframes mf-float { 50% { transform: translateY(-6px) rotate(-4deg); } }
+.mf-hero--none { background: linear-gradient(135deg, #2B1055 0%, #7597DE 100%); }
+.mf-hero__roles { letter-spacing: 2px; }
+.mf-hero--night::after { animation: mf-twinkle 3.5s ease-in-out infinite; }
+@keyframes mf-twinkle { 50% { opacity: .25; } }
+.mf-fill { position: relative; z-index: 1; height: 8px; border-radius: 999px; background: rgba(255, 255, 255, .22); overflow: hidden; }
+.mf-fill i { display: block; height: 100%; border-radius: inherit; background: #FFD166; transition: width .6s cubic-bezier(.2, .8, .2, 1); }
+
+.mf-play { text-align: center; }
+.mf-play__btn { min-height: 54px; font-size: 17px; animation: mf-pulse-btn 2.2s ease-in-out infinite; }
+@keyframes mf-pulse-btn { 0%, 100% { box-shadow: 0 0 0 0 rgba(0, 150, 219, .45); } 50% { box-shadow: 0 0 0 10px rgba(0, 150, 219, 0); } }
+.mf-pop { animation: mf-pop .45s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes mf-pop { 0% { transform: scale(.85); } 100% { transform: scale(1); } }
+
+/* tiles: they come in one after another; a death shakes and turns grey */
+.mf-grid.is-enter .mf-tile { animation: mf-in .35s both cubic-bezier(.2, .8, .2, 1); animation-delay: calc(var(--i, 0) * 30ms); }
+@keyframes mf-in { from { opacity: 0; transform: translateY(8px) scale(.96); } }
+.mf-tile__skull { position: absolute; right: 8px; bottom: 6px; font-size: 18px; opacity: 0; }
+.mf-tile.is-dead .mf-tile__skull, .mf-tile.is-gone .mf-tile__skull { opacity: .9; }
+.mf-tile.is-dying { animation: mf-die .9s both; }
+.mf-tile.is-dying .mf-tile__skull { animation: mf-skull .9s both; }
+@keyframes mf-die { 0%, 40% { transform: translateX(0); filter: none; } 10%, 30% { transform: translateX(-5px); } 20% { transform: translateX(5px); }
+  100% { filter: grayscale(1); opacity: .5; } }
+@keyframes mf-skull { 0% { opacity: 0; transform: scale(.2) rotate(-30deg); } 60% { opacity: 1; transform: scale(1.5) rotate(8deg); } 100% { opacity: .9; transform: scale(1); } }
+.mf-tile__votes { animation: mf-pop .4s cubic-bezier(.2, 1.6, .4, 1); }
+.mf-tile__votes.is-top { background: #B42318; box-shadow: 0 0 0 3px rgba(229, 72, 77, .25); }
+.mf-role--mafia { border-color: rgba(229, 72, 77, .4); }
+.mf-role--maniac { border-color: rgba(139, 92, 246, .45); }
+.mf-msg--last { border-color: rgba(255, 184, 0, .7); background: rgba(255, 184, 0, .08); }
+.mf-msg--last b { color: #C27C0E; }
+.mf-say.is-last .mf-say__input { border-color: #C27C0E; }
+.mf-sys--suicide_win { color: #8B5CF6; }
+details.mf-rules summary { cursor: pointer; font-weight: 700; list-style: none; }
+details.mf-rules summary::-webkit-details-marker { display: none; }
+details.mf-rules[open] summary { margin-bottom: 4px; }
+.mf-winner { animation: mf-in .4s both; animation-delay: calc(var(--i, 0) * 80ms); }
+
+/* the leaderboard */
+.mf-top__card { gap: 6px; }
+.mf-top__row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: var(--fill-2, rgba(127, 127, 127, .08)); }
+.mf-top__row.is-me { outline: 2px solid var(--primary, #0096DB); }
+.mf-top__place { width: 28px; text-align: center; font-weight: 800; }
+.mf-top__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.mf-top__wins { font-size: 13px; }
+
+/* full-screen moments: night, morning, vote, the role card, the result */
+.mf-overlay { position: fixed; inset: 0; z-index: 9000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  padding: 24px; text-align: center; color: #fff; opacity: 0; transition: opacity .4s ease; background: rgba(8, 8, 26, .92); overflow: hidden; }
+.mf-overlay.is-on { opacity: 1; }
+.mf-overlay.is-off { opacity: 0; }
+.mf-overlay__icon { position: relative; font-size: 96px; line-height: 1; transform: translateY(30px) scale(.6); opacity: 0;
+  transition: transform .8s cubic-bezier(.2, 1.4, .4, 1), opacity .5s; }
+.mf-overlay.is-on .mf-overlay__icon { transform: none; opacity: 1; }
+.mf-overlay__title { position: relative; font-size: 28px; letter-spacing: -.01em; transform: translateY(16px); opacity: 0; transition: all .6s .15s; }
+.mf-overlay__sub { position: relative; font-size: 15px; opacity: 0; transition: opacity .6s .3s; max-width: 320px; line-height: 1.45; }
+.mf-overlay.is-on .mf-overlay__title { transform: none; opacity: 1; }
+.mf-overlay.is-on .mf-overlay__sub { opacity: .85; }
+.mf-overlay--night { background: radial-gradient(120% 90% at 50% 0%, #3A2A7A 0%, #120E33 55%, #05050F 100%); }
+.mf-overlay--day { background: radial-gradient(120% 90% at 50% 100%, #FFD36E 0%, #FF9E57 45%, #F2664B 100%); color: #3B1D00; }
+.mf-overlay--vote { background: radial-gradient(120% 90% at 50% 50%, #E5484D 0%, #7A1230 100%); }
+.mf-overlay--role { background: radial-gradient(120% 90% at 50% 30%, #2B1055 0%, #0B0820 100%); gap: 18px; }
+.mf-overlay--end.is-win { background: radial-gradient(120% 90% at 50% 40%, #FFD166 0%, #C79A1E 45%, #4A3300 100%); }
+.mf-overlay--end.is-lose { background: radial-gradient(120% 90% at 50% 40%, #4B5563 0%, #111827 100%); }
+.mf-sky { position: absolute; inset: 0; pointer-events: none; }
+.mf-sky i { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fff; animation: mf-star 1.6s ease-in-out infinite alternate; }
+@keyframes mf-star { from { opacity: .15; transform: scale(.6); } to { opacity: 1; transform: scale(1.2); } }
+.mf-overlay--night .mf-overlay__icon { filter: drop-shadow(0 0 30px rgba(255, 255, 220, .6)); }
+.mf-rays { position: absolute; width: 900px; height: 900px; left: 50%; top: 50%; margin: -450px 0 0 -450px; pointer-events: none; opacity: .35;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 255, 255, .55) 0 6deg, transparent 6deg 18deg); animation: mf-spin 14s linear infinite;
+  -webkit-mask: radial-gradient(circle, #000 20%, transparent 65%); mask: radial-gradient(circle, #000 20%, transparent 65%); }
+@keyframes mf-spin { to { transform: rotate(360deg); } }
+.mf-trophy { animation: mf-bounce 1.2s .4s ease-in-out infinite; }
+@keyframes mf-bounce { 50% { transform: translateY(-14px) scale(1.06); } }
+
+/* the role card flips over */
+.mf-flip { width: 230px; height: 320px; perspective: 1000px; }
+.mf-flip__inner { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .9s cubic-bezier(.3, 1.3, .4, 1); }
+.mf-flip.is-flipped .mf-flip__inner { transform: rotateY(180deg); }
+.mf-flip__face { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 18px;
+  border-radius: 22px; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 20px 50px rgba(0, 0, 0, .45); }
+.mf-flip__back { font-size: 90px; background: linear-gradient(135deg, #7597DE, #2B1055); border: 3px solid rgba(255, 255, 255, .25); }
+.mf-flip__front { transform: rotateY(180deg); background: #fff; color: #1F2937; }
+.mf-flip__front--mafia { background: linear-gradient(160deg, #2A0A12, #7A1230); color: #fff; }
+.mf-flip__front--maniac { background: linear-gradient(160deg, #1E0B3A, #5B21B6); color: #fff; }
+.mf-flip__emoji { font-size: 74px; line-height: 1; }
+.mf-flip__front b { font-size: 26px; }
+.mf-flip__front small { font-size: 13px; line-height: 1.45; opacity: .85; }
+
+/* confetti */
+.mf-confetti { position: fixed; inset: 0; z-index: 9100; pointer-events: none; overflow: hidden; }
+.mf-confetti i { position: absolute; top: -12px; width: 9px; height: 14px; border-radius: 2px; animation: mf-fall linear forwards; }
+@keyframes mf-fall { to { transform: translateY(105vh) rotate(var(--r, 360deg)); opacity: .9; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .mf-grid.is-enter .mf-tile, .mf-tile.is-dying, .mf-winner, .mf-play__btn, .mf-hero__masks, .mf-home.is-live .daily__icon, .mf-rays, .mf-sky i, .mf-trophy,
+  .mf-hero--night::after { animation: none !important; }
+  .mf-flip__inner, .mf-overlay, .mf-overlay__icon, .mf-overlay__title { transition: none !important; }
+}

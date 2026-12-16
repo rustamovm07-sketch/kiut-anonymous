@@ -6,7 +6,7 @@ import asyncio
 import html
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -61,8 +61,9 @@ class AdUpdateIn(BaseModel):
 
 
 class BroadcastIn(BaseModel):
-    segment: str
+    segment: str = "all"
     texts: dict[str, str]
+    button: str = ""  # v24: "" | app | mafia | quests | premium | planner | campus | events
 
 
 class MessageIn(BaseModel):
@@ -534,13 +535,23 @@ def build(deps: Deps) -> APIRouter:
         bot = getattr(notifier, "bot", None)
         if bot is None:
             raise HTTPException(status_code=503, detail="bot_unavailable")
-        item = await admin_service.create_broadcast(session, settings, user, body.segment, body.texts)
+        item = await admin_service.create_broadcast(session, settings, user, body.segment, body.texts, body.button)
         task = asyncio.create_task(
-            admin_service.run_broadcast(bot, deps.session_factory, item.id, settings.broadcast_rate_per_second)
+            admin_service.run_broadcast(bot, deps.session_factory, item.id, settings.broadcast_rate_per_second, settings)
         )
         broadcast_tasks.add(task)
         task.add_done_callback(broadcast_tasks.discard)
         return {"broadcast": admin_service.broadcast_card(item)}
+
+    @router.post("/broadcasts/test")
+    async def broadcast_test(
+        body: BroadcastIn, user: User = Depends(deps.staff("broadcast")), session: AsyncSession = Depends(deps.session)
+    ):
+        """v24: the message goes to the admin only, exactly as everyone would get it."""
+        bot = getattr(notifier, "bot", None)
+        if bot is None:
+            raise HTTPException(status_code=503, detail="bot_unavailable")
+        return {"ok": await admin_service.test_broadcast(bot, session, settings, user, body.texts, body.button)}
 
     # ------------------------------------------------------------------- logs
 
@@ -551,10 +562,13 @@ def build(deps: Deps) -> APIRouter:
         """Channel autopost, groups, inline polls, streaks and invite milestones."""
         from app.services import channel_service, group_service, inline_poll_service
 
+        from app.services import ask_service
+
         return {
             "channel": await channel_service.overview(session, settings),
             "groups": await group_service.overview(session),
             "inline": await inline_poll_service.stats(session),
+            "ask": await ask_service.stats(session),  # v24.1 anonymous questions (links, questions, new people)
             **await admin_service.growth_stats(session),
         }
 
@@ -588,7 +602,28 @@ def build(deps: Deps) -> APIRouter:
         return {"ok": True}
 
     @router.get("/logs")
-    async def logs(user: User = Depends(deps.staff("logs")), session: AsyncSession = Depends(deps.session)):
-        return {"items": await admin_service.list_logs(session)}
+    async def logs(q: str = "", before: int | None = None, user: User = Depends(deps.staff("logs")),
+                   session: AsyncSession = Depends(deps.session)):
+        items = await admin_service.list_logs(session, 50, q, before)
+        return {"items": items, "next": items[-1]["id"] if len(items) == 50 else None}
+
+    # ------------------------------------------------------- v24 security / system health
+
+    @router.get("/system")
+    async def system(request: Request, user: User = Depends(deps.staff("security"))):
+        from app.services import system_service
+
+        return system_service.status(settings, hub, request.app.state.guard, request.app.state.errors)
+
+    @router.post("/system/unblock")
+    async def system_unblock(body: dict, request: Request, user: User = Depends(deps.staff("security")),
+                             session: AsyncSession = Depends(deps.session)):
+        from app.database.repositories import report_repo
+
+        ip = str(body.get("ip") or "")[:64]
+        done = request.app.state.guard.unblock(ip)
+        report_repo.add_admin_log(session, user.telegram_id, "unblock_ip", None, ip)
+        await session.commit()
+        return {"ok": done}
 
     return router
