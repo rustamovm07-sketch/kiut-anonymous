@@ -28,6 +28,7 @@ class RateIn(BaseModel):
 class GiftIn(BaseModel):
     gift: str
     anonymous: bool = False
+    count: int = 1  # v24.2: several at once (1..99)
 
 
 class NoteIn(BaseModel):
@@ -193,14 +194,15 @@ def build(deps: Deps) -> APIRouter:
     @router.post("/people/{user_id}/gift")
     async def gift(user_id: int, body: GiftIn, user: User = Depends(deps.member),
                    session: AsyncSession = Depends(deps.session)):
-        row = await luxe_service.send_gift(session, user, user_id, body.gift, body.anonymous)
+        row = await luxe_service.send_gift(session, user, user_id, body.gift, body.anonymous, body.count)
         if hub is not None:
             sender = None
             if not row.anonymous:
                 other = await user_repo.get_by_id(session, user_id)
                 sender = (await cards(session, other, [user.id]) or [None])[0]
-            await hub.send(user_id, {"type": "gift", "gift": row.gift, "from": sender, "anonymous": row.anonymous})
-        return {"ok": True, "points": user.points, "gift": row.gift}
+            await hub.send(user_id, {"type": "gift", "gift": row.gift, "from": sender, "anonymous": row.anonymous,
+                                     "count": body.count})
+        return {"ok": True, "points": user.points, "gift": row.gift, "count": body.count}
 
     @router.put("/people/{user_id}/note")
     async def note(user_id: int, body: NoteIn, user: User = Depends(deps.member),

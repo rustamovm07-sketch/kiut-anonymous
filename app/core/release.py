@@ -7,13 +7,37 @@ Roadmap items are plans and ideas, not promises - the app labels them that way.
 
 from __future__ import annotations
 
-APP_VERSION = "v24.2"
-VERSION_LABEL = "24.2"
+APP_VERSION = "v24.3"
+VERSION_LABEL = "24.3"
 RELEASED = "2026-12-16"
-RELEASE_GO = ""  # the "what's new" message opens this part of the app ("" = the home screen)
+RELEASE_GO = "voiceroom"  # the "what's new" message opens this part of the app ("" = the home screen)
 
 # Newest first. "date" only where it is known exactly.
 CHANGELOG: list[dict] = [
+    {
+        "version": "24.3",
+        "date": "2026-12-16",
+        "items": {
+            "uz": [
+                "🎙 Jonli ovozli chat: hamma tinglaydi, 6 kishigacha bir vaqtda gapiradi; hech narsa yozib olinmaydi",
+                "🎁 Chatda sovgʻani koʻp sonda yuborish (×1 … ×99)",
+                "🎤 Ovozli xabarlar ancha tiniq: shovqin tozalash, bir tekis balandlik",
+                "🎭 Hamma boshlaydigan Mafia oʻyinlari sovrinsiz — faqat reyting",
+            ],
+            "ru": [
+                "🎙 Живой голосовой чат: слушают все, говорят до 6 человек одновременно; ничего не записывается",
+                "🎁 Подарки в чате пачкой (×1 … ×99)",
+                "🎤 Голосовые сообщения намного чище: шумоподавление, ровная громкость",
+                "🎭 Игры в Мафию, которые начинает любой, — без призов, только рейтинг",
+            ],
+            "en": [
+                "🎙 Live voice chat: everyone listens, up to 6 people talk at once; nothing is recorded",
+                "🎁 Send gifts in bulk in a chat (×1 … ×99)",
+                "🎤 Much clearer voice messages: noise reduction, even loudness",
+                "🎭 Mafia games anyone starts have no prizes — the leaderboard only",
+            ],
+        },
+    },
     {
         "version": "24.2",
         "date": "2026-12-16",

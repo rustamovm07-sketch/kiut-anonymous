@@ -77,7 +77,7 @@
     const box = el('div', 'qs-rewards');
     const r = g.rewards || {};
     if (g.community) {
-      box.appendChild(el('span', 'qs-chip qs-chip--points', '🏆 ' + S('app_mf_free_prize', { n: fmt(g.free_points), min: g.free_min_players })));
+      box.appendChild(el('span', 'qs-chip mf-chip--play', '🏆 ' + S('app_mf_free_game')));
       return box;
     }
     if (r.points) box.appendChild(el('span', 'qs-chip qs-chip--points', '🏆 +' + fmt(r.points) + ' ' + S('app_pts')));
@@ -759,12 +759,7 @@
         const groups = el('div', 'mf-card');
         groups.appendChild(el('b', null, '👥 ' + S('app_mf_groups_title')));
         groups.appendChild(el('p', 'fine', S('app_mf_groups_sub', { games: res.group_games, players: res.group_players })));
-        groups.appendChild(el('small', 'muted', S('app_mf_group_points')));
-        groups.appendChild(ui.segmented([0, 100, 200, 500, 1000].map((n) => [String(n), n ? fmt(n) : S('app_pl_off')]), String(res.group_points), async (x) => {
-          try { await api('/api/admin/mafia/group-points', { points: parseInt(x, 10) }); toast(S('app_saved'), 'success'); }
-          catch (err) { ui.showError(err); }
-        }));
-        groups.appendChild(el('p', 'fine', S('app_mf_group_rules')));
+        groups.appendChild(el('p', 'fine', S('app_mf_free_rules')));
         box.appendChild(groups);
 
         box.appendChild(el('div', 'section-title', S('app_mf_history')));

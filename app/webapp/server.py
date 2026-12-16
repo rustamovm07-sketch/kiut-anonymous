@@ -156,6 +156,13 @@ def create_app(
 
     app.state.errors = ERRORS
 
+    # v24.2 the live voice room (app/webapp/voice.py)
+    from app.webapp.voice import VoiceHub
+
+    voice = VoiceHub(session_factory, settings, make_authenticator(settings), guard)
+    app.state.voice = voice
+    app.router.add_event_handler("shutdown", voice.shutdown)
+
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
         response = await call_next(request)
@@ -336,6 +343,18 @@ def create_app(
             await ws.close(code=1008)  # policy violation: this address is blocked for a while
             return
         await hub.serve(ws)
+
+    @app.websocket("/ws/voice")
+    async def voice_socket(ws: WebSocket):
+        ip = ws.client.host if ws.client else None
+        if guard.blocked(ip) or not guard.hit(ip):
+            await ws.close(code=1008)
+            return
+        await voice.serve(ws)
+
+    @app.get("/api/voiceroom")
+    async def voice_summary(user: User = Depends(deps.member)):
+        return voice.summary()
 
     @app.exception_handler(Exception)
     async def unhandled(request: Request, exc: Exception):

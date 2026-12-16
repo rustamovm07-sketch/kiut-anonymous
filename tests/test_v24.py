@@ -378,7 +378,7 @@ async def test_group_game_messages_rewards_and_cleanup(session_factory, monkeypa
         pts = {u.id: u.points for u in (await s.execute(select(User))).scalars()}
     assert game_row.winner == "town" and game_row.chat_id == chat
     assert {r.user_id for r in rows} == {p.uid for p in game.players if p.uid != don.uid}
-    assert all(pts[r.user_id] >= 200 for r in rows) and pts[don.uid] < 200  # group winner points (5 players)
+    assert all(v == 0 for v in pts.values())  # v24.2 (owner): games anyone starts give no points
     await engine.shutdown()
 
 

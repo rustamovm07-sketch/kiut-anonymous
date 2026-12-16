@@ -150,6 +150,7 @@
       quests: () => { if (K.quests) K.quests.open(); },
       mafia: () => { if (K.mafia) K.mafia.open(); },  // v24
       ask: () => { if (K.ask) K.ask.open(); },  // v24.1 anonymous questions
+      voiceroom: () => { if (K.voiceRoom) K.voiceRoom.open(); },  // v24.2 the live voice room
       attendance: () => { K.setTab('campus'); if (K.planner) K.planner.openAttendance(); },
       gpa: () => { K.setTab('campus'); if (K.planner) K.planner.openGpa(); },
       links: () => { K.setTab('campus'); if (K.planner) K.planner.openLinks(); },

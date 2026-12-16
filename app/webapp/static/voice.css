@@ -1,0 +1,47 @@
+/* KIUT Anonymous v24.2 — the live voice room (voice.js). */
+
+.vc-home { margin-top: 10px; }
+.vc-home .daily__icon { background: linear-gradient(135deg, #00B4DB, #0083B0); color: #fff; font-size: 20px; }
+.vc-home .daily__action { min-width: 30px; text-align: center; font-weight: 800; }
+.vc-home.is-live .daily__icon { animation: vc-live 1.6s ease-in-out infinite; }
+@keyframes vc-live { 50% { box-shadow: 0 0 0 7px rgba(0, 180, 219, .25); } }
+
+.vc-hero { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 20px 16px; margin-bottom: 12px; text-align: center;
+  border-radius: var(--r-md, 18px); color: #fff; background: linear-gradient(135deg, #0F2027 0%, #203A43 50%, #2C5364 100%); }
+.vc-hero b { font-size: 19px; }
+.vc-hero small { font-size: 13px; opacity: .88; line-height: 1.45; }
+.vc-hero__icon { font-size: 40px; line-height: 1; }
+.vc-hero.is-live .vc-hero__icon { animation: vc-bob 2s ease-in-out infinite; }
+@keyframes vc-bob { 50% { transform: translateY(-4px) scale(1.05); } }
+.vc-join { min-height: 54px; font-size: 17px; }
+
+.vc-stage { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.vc-seat { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 12px 6px 10px;
+  border: 1px solid var(--line); border-radius: 18px; color: var(--text); background: var(--card); cursor: pointer; }
+.vc-seat__face { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%; font-size: 24px; font-weight: 800; color: #fff;
+  background: linear-gradient(135deg, #00B4DB, #6D4BC4); transition: box-shadow .15s ease, transform .15s ease; }
+.vc-seat__name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; font-weight: 700; }
+.vc-seat__mic { position: absolute; top: 8px; right: 8px; font-size: 14px; }
+.vc-seat__badge { position: absolute; top: 8px; left: 8px; font-size: 13px; }
+.vc-seat.is-empty { border-style: dashed; opacity: .7; }
+.vc-seat.is-empty .vc-seat__face { color: var(--muted); background: var(--fill-2, rgba(127, 127, 127, .12)); font-size: 28px; }
+.vc-seat.is-me { border-color: var(--primary, #0096DB); }
+.vc-seat.is-muted .vc-seat__face { filter: grayscale(.6); }
+.vc-seat.is-talking .vc-seat__face { transform: scale(1.06); box-shadow: 0 0 0 4px rgba(18, 161, 80, .55), 0 0 22px rgba(18, 161, 80, .55);
+  animation: vc-talk .6s ease-in-out infinite alternate; }
+@keyframes vc-talk { to { box-shadow: 0 0 0 7px rgba(18, 161, 80, .25), 0 0 28px rgba(18, 161, 80, .4); } }
+
+.vc-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.vc-bar .btn { flex: 1 1 auto; }
+.vc-listeners { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.vc-chip { padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--text);
+  background: var(--card); }
+.vc-chip.is-me { border-color: var(--primary, #0096DB); }
+
+.cp-module--vroom { background: linear-gradient(135deg, #0F2027 0%, #2C5364 100%) !important; color: #fff !important; border-color: transparent !important; }
+.cp-module--vroom small { color: rgba(255, 255, 255, .85) !important; }
+.cp-module--vroom .cp-module__icon { background: rgba(255, 255, 255, .2) !important; color: #fff !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .vc-home.is-live .daily__icon, .vc-hero.is-live .vc-hero__icon, .vc-seat.is-talking .vc-seat__face { animation: none !important; }
+}

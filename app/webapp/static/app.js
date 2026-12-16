@@ -1893,7 +1893,8 @@
 
   function newRecorder(stream) {
     const mime = pickMime();
-    try { return new MediaRecorder(stream, Object.assign({ audioBitsPerSecond: 96000 }, mime ? { mimeType: mime } : {})); }
+    // v24.2: 128 kbit/s Opus - the server cleans and levels the voice (hub.VOICE_FILTER)
+    try { return new MediaRecorder(stream, Object.assign({ audioBitsPerSecond: 128000 }, mime ? { mimeType: mime } : {})); }
     catch (_) {
       try { return new MediaRecorder(stream); } catch (e) { return null; }
     }

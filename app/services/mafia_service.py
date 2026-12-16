@@ -24,12 +24,11 @@ import random
 import time
 from collections import deque
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
 
-from sqlalchemy import and_, delete, func, or_, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.text import TASHKENT_TZ, clean_text, contains_link
+from app.core.text import clean_text, contains_link
 from app.database.base import utcnow
 from app.database.models import (
     MAFIA_CANCELLED,
@@ -37,7 +36,6 @@ from app.database.models import (
     MAFIA_LOBBY,
     MAFIA_RUNNING,
     SOURCE_MAFIA,
-    AppConfig,
     Gift,
     MafiaGame,
     MafiaPlayer,
@@ -71,12 +69,7 @@ LIMITS = {  # field: (low, high, default)
     "auto_start": (15, 600, 60),
 }
 FULL_START = 5
-# Group games: the owner sets the points a winner gets (app_config); anti-farming rules below.
-GROUP_POINTS_KEY = "mafia_group_points"
-DEFAULT_GROUP_POINTS = 200
-GROUP_POINTS_MAX = 5000
-GROUP_DAILY_WINS = 3  # rewarded group wins per person per day
-GROUP_MIN_REWARD = 5  # a group game pays only with this many players
+# Group games (anyone starts them): no points, the leaderboard only.
 GROUP_DEFAULTS = {"night": 60, "day": 90, "vote": 45, "max_players": 25, "auto_start": 90}
 # v24.2 (owner): everyone can open a Mini App game (no prizes but the "free game" points, same
 # anti-farming rules as groups); admins open the prize games and can turn an open one into one.
@@ -186,7 +179,6 @@ class MafiaEngine:
         self._tasks: set[asyncio.Task] = set()
         self.rng = random.Random()
         self.app_front = AppFront(self)
-        self.group_points_cached = DEFAULT_GROUP_POINTS  # shown in views (no database in a view)
 
     @property
     def _lock(self) -> asyncio.Lock:
@@ -206,7 +198,6 @@ class MafiaEngine:
         """A restart loses running games (their timers and moves live in memory): delete them,
         like a cancelled game. An open Mini App lobby is restored with its players."""
         async with self._sf() as session:
-            self.group_points_cached = await self.group_points(session)
             stale = list((await session.execute(select(MafiaGame.id).where(MafiaGame.status == MAFIA_RUNNING))).scalars())
             groups = list((await session.execute(select(MafiaGame.id).where(
                 MafiaGame.status == MAFIA_LOBBY, MafiaGame.chat_id.is_not(None)))).scalars())
@@ -728,36 +719,6 @@ class MafiaEngine:
 
     # ------------------------------------------------------------------ the end
 
-    async def group_points(self, session: AsyncSession) -> int:
-        row = await session.get(AppConfig, GROUP_POINTS_KEY)
-        try:
-            return max(0, min(GROUP_POINTS_MAX, int(row.value))) if row is not None else DEFAULT_GROUP_POINTS
-        except (TypeError, ValueError):
-            return DEFAULT_GROUP_POINTS
-
-    async def set_group_points(self, session: AsyncSession, admin: User, points: object) -> int:
-        if isinstance(points, bool) or not isinstance(points, int) or not 0 <= points <= GROUP_POINTS_MAX:
-            raise ServiceError("mafia_bad_settings", 400)
-        row = await session.get(AppConfig, GROUP_POINTS_KEY)
-        if row is None:
-            session.add(AppConfig(key=GROUP_POINTS_KEY, value=str(points)))
-        else:
-            row.value = str(points)
-        report_repo.add_admin_log(session, admin.telegram_id, "mafia_group_points", None, str(points))
-        await session.commit()
-        self.group_points_cached = points
-        return points
-
-    async def _group_wins_today(self, session: AsyncSession, user_id: int) -> int:
-        """Rewarded wins of "free" games today (groups and the everyone-games of the app)."""
-        start = datetime.now(TASHKENT_TZ).replace(hour=0, minute=0, second=0, microsecond=0)
-        free = or_(MafiaGame.chat_id.is_not(None), and_(MafiaGame.reward_points == 0, MafiaGame.reward_premium_days == 0,
-                                                        MafiaGame.reward_gift == ""))
-        return int(await session.scalar(
-            select(func.count(MafiaPlayer.id)).join(MafiaGame, MafiaGame.id == MafiaPlayer.game_id).where(
-                MafiaPlayer.user_id == user_id, MafiaPlayer.won.is_(True), free,
-                MafiaGame.ended_at >= start - timedelta(seconds=1))) or 0)
-
     async def _finish(self, room: Room) -> None:
         """Under the lock: pay the winners, keep only who won, delete everything else."""
         game = room.game
@@ -779,15 +740,9 @@ class MafiaEngine:
                     gift = cfg["reward_gift"] if won else ""
                     await self._pay(session, user, points, days, gift)
                     paid[p.uid] = {"points": points, "days": days, "gift": gift}
-            else:
-                points = await self.group_points(session)
-                if points and len(game.players) >= GROUP_MIN_REWARD:
-                    for p in winners:
-                        user = users.get(p.uid)
-                        if user is None or await self._group_wins_today(session, p.uid) >= GROUP_DAILY_WINS:
-                            continue
-                        await self._pay(session, user, points, 0, "")
-                        paid[p.uid] = {"points": points, "days": 0, "gift": ""}
+            # v24.2 (owner): the games everyone can start (the Mini App "Play" game and every group
+            # game) give no points at all - only the admins' prize games pay; free games count
+            # for the leaderboard only.
             # keep only who won: the winners' rows (no role), the winning side; the rest is deleted
             await session.execute(delete(MafiaPlayer).where(
                 MafiaPlayer.game_id == room.game_id, MafiaPlayer.user_id.not_in(winner_ids or {-1})))
@@ -876,8 +831,7 @@ class MafiaEngine:
             "mafia_n": len(game.alive_with(*rules.MAFIA_TEAM)) if room.status == MAFIA_RUNNING else None,
             "min_players": rules.MIN_PLAYERS, "v": room.version,
             # v24.2: an everyone-game (no prizes): winners get the "free game" points (5+ players)
-            "community": bool(room.cfg.get("community")), "free_points": self.group_points_cached,
-            "free_min_players": GROUP_MIN_REWARD,
+            "community": bool(room.cfg.get("community")),  # no points in these games (only the leaderboard)
             "roles": sorted({p.role for p in game.players if p.role}) if room.status == MAFIA_RUNNING else [],
         }
         tally = game.tally() if game.phase == VOTE else {}

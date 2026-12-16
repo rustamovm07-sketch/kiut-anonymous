@@ -114,19 +114,25 @@ async def _spend(session: AsyncSession, user: User, cost: int) -> None:
 
 # ------------------------------------------------------------------ gifts
 
-async def send_gift(session: AsyncSession, user: User, other_id: int, gift: str, anonymous: bool) -> Gift:
+GIFT_MAX_COUNT = 99  # v24.2: several of one gift in one go (chat gift sheet)
+
+
+async def send_gift(session: AsyncSession, user: User, other_id: int, gift: str, anonymous: bool, count: int = 1) -> Gift:
+    """Send `count` of one gift at once: the whole price is taken in one atomic step."""
     if gift not in GIFTS:
+        raise ServiceError("invalid")
+    if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= GIFT_MAX_COUNT:
         raise ServiceError("invalid")
     _, premium_only = GIFTS[gift]
     premium = user.has_premium()
     if (premium_only or anonymous) and not premium:
         raise ServiceError("premium_required", 402)
     await _target(session, user, other_id)
-    await _spend(session, user, points_price(user, gift))
-    row = Gift(from_id=user.id, to_id=other_id, gift=gift, anonymous=bool(anonymous))
-    session.add(row)
+    await _spend(session, user, points_price(user, gift) * count)
+    rows = [Gift(from_id=user.id, to_id=other_id, gift=gift, anonymous=bool(anonymous)) for _ in range(count)]
+    session.add_all(rows)
     await session.commit()
-    return row
+    return rows[0]
 
 
 async def gift_shelf(session: AsyncSession, user_id: int) -> dict:

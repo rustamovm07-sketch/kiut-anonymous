@@ -790,6 +790,7 @@
   const planner = (fn) => () => K.planner && K.planner[fn]();
   const MODULES = [
     ['mafia', 'users', () => K.mafia && K.mafia.open()],  // v24.2: the game everyone can start
+    ['vroom', 'mic', () => K.voiceRoom && K.voiceRoom.open()],  // v24.2: the live voice room
     ['planner', 'clock', planner('open')], ['links', 'link', planner('openLinks')],
     ['lost', 'search', () => openLost()], ['voice', 'megaphone', openVoice],
     ['events', 'calendar', openEvents], ['market', 'gift', openMarket], ['study', 'book', openStudy],

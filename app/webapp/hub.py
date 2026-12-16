@@ -122,10 +122,18 @@ MESSAGE_PING_GAP = 180  # seconds between two "new message" bot pings per chat
 OPEN_ACTIVE_DAYS = 30  # open search: only people active in the last N days
 OPEN_PING_GAP = 20 * 60  # an offline person gets at most one open chat per 20 minutes
 # v17: clearer voice messages - the app records at 96 kbit/s (was 32) and the server keeps
-# 96 kbit/s MP3 at 48 kHz (was 48 kbit/s). Ceiling 128 kbit/s: some phones record more.
-VOICE_BYTES_PER_SECOND = 16000
+# 96 kbit/s MP3 at 48 kHz (was 48 kbit/s).
+# v24.2 (owner: "the clearest voice possible"): the app records at 128 kbit/s; the server keeps
+# 128 kbit/s MP3 and cleans the voice (see VOICE_FILTER). Ceiling 192 kbit/s: some phones record more.
+VOICE_BYTES_PER_SECOND = 24000
 VOICE_TRANSCODE_TIMEOUT = 30
-VOICE_BITRATE = "96k"
+VOICE_BITRATE = "128k"
+# The voice chain: rumble below 80 Hz and hiss above 15 kHz go, a light noise clean-up (the phone
+# already removed most of it - more would sound "underwater"), a gentle compressor so quiet and
+# loud words are equally clear, the same loudness for every message, no clipping.
+VOICE_FILTER = ("highpass=f=80,lowpass=f=15000,afftdn=nr=8:nf=-35,"
+                "acompressor=threshold=-21dB:ratio=2.5:attack=8:release=120:makeup=1.5,"
+                "loudnorm=I=-16:TP=-1.5:LRA=9,alimiter=limit=0.95")
 # v17 points stakes on the two-player games: both put the same points, the winner takes both.
 STAKE_GAMES = ("ttt", "c4", "numduel", "react", "memory")
 STAKE_MIN, STAKE_MAX = 10, 1000
@@ -175,7 +183,7 @@ async def transcode_to_mp3(data: bytes) -> bytes | None:
         proc = await asyncio.create_subprocess_exec(
             # v17: cut rumble below 70 Hz, even out the loudness, 48 kHz mono 96 kbit/s
             ffmpeg, "-hide_banner", "-loglevel", "error", "-i", path, "-vn",
-            "-af", "highpass=f=70,loudnorm=I=-17:TP=-1.5:LRA=11", "-ac", "1", "-ar", "48000",
+            "-af", VOICE_FILTER, "-ac", "1", "-ar", "48000",
             "-b:a", VOICE_BITRATE, "-f", "mp3", "pipe:1",
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, stdin=asyncio.subprocess.DEVNULL,
         )

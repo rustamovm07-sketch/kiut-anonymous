@@ -88,7 +88,6 @@ def build(deps: Deps) -> APIRouter:
         return {
             "state": state(user),
             "history": await engine.history(session),
-            "group_points": await engine.group_points(session),
             "group_games": len(groups),
             "group_players": sum(len(r.game.players) for r in groups),
         }
@@ -129,11 +128,6 @@ def build(deps: Deps) -> APIRouter:
     async def admin_mafia_reveal(body: dict, user: User = Depends(deps.staff("mafia"))):
         engine.set_reveal(user.id, bool(body.get("on")))
         return state(user)
-
-    @router.post("/admin/mafia/group-points")
-    async def admin_mafia_group_points(body: dict, user: User = Depends(deps.staff("mafia")),
-                                       session: AsyncSession = Depends(deps.session)):
-        return {"group_points": await engine.set_group_points(session, user, body.get("points"))}
 
     # ------------------------------------------------------------ admins: gift to everyone
 

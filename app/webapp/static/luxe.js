@@ -15,6 +15,7 @@
     sleepy: '😴', hungry: '🍕', sad: '😔', excited: '🤩', busy: '⏳', gaming: '🎮',
   };
   const GOALS = { friends: '🤝', talk: '💬', study: '📖', dating: '💘', games: '🎮', networking: '💼' };
+  const GIFT_MAX = 99; // v24.2: the most of one gift in one go (the server checks the same)
   const GIFTS = {
     rose: '🌹', coffee: '☕', chocolate: '🍫', balloon: '🎈', star: '⭐', heart: '💖', cake: '🎂', teddy: '🧸',
     bouquet: '💐', rocket: '🚀', trophy: '🏆', diamond: '💎', unicorn: '🦄', crown: '👑', ring: '💍', castle: '🏰',
@@ -237,38 +238,74 @@
     const catalog = (luxe.me && luxe.me.options && luxe.me.options.gifts)
       || Object.keys(GIFTS).map((code) => ({ code, price: 0, premium: false }));
     let anonymous = false;
+    let count = 1; // v24.2: several of one gift in one go
     K.openSheet(S('app_send_gift'), (body) => {
       body.appendChild(el('p', 'sheet-sub', S('app_gift_to', { name: K.social.displayName(card) })));
       const balance = el('div', 'points-pill');
       balance.append(icon('star'), el('span', null, S('app_points_have',{ n: (state.user && state.user.points) || 0 })));
       body.appendChild(balance);
+      // how many: quick chips + a − / + stepper (1..99); the tiles show the total price
+      const qty = el('div', 'gift-qty');
+      const minus = el('button', 'gift-qty__btn', '−');
+      const plus = el('button', 'gift-qty__btn', '+');
+      minus.type = 'button';
+      plus.type = 'button';
+      const value = el('b', 'gift-qty__value', '×1');
+      const chips = el('div', 'gift-qty__chips');
+      const tiles = [];
+      const paint = () => {
+        value.textContent = '×' + count;
+        chips.querySelectorAll('button').forEach((c) => c.classList.toggle('is-on', +c.dataset.n === count));
+        tiles.forEach(([small, g]) => { small.textContent = S('app_points_n', { n: g.price * count }); });
+      };
+      const setCount = (n) => { count = Math.max(1, Math.min(GIFT_MAX, n)); haptic('select'); paint(); };
+      minus.addEventListener('click', () => setCount(count - 1));
+      plus.addEventListener('click', () => setCount(count + 1));
+      [1, 3, 5, 10, 25, 50, 99].forEach((n) => {
+        const c = el('button', 'gift-qty__chip', '×' + n);
+        c.type = 'button';
+        c.dataset.n = n;
+        c.addEventListener('click', () => setCount(n));
+        chips.appendChild(c);
+      });
+      qty.append(el('span', 'gift-qty__label', S('app_gift_qty')), minus, value, plus);
+      body.append(qty, chips);
       const grid = el('div', 'gift-grid');
       catalog.forEach((g) => {
         const locked = g.premium && !premium();
         const b = el('button', 'gift-tile' + (locked ? ' is-locked' : '') + (g.premium ? ' is-premium' : '') + (g.stars_only ? ' is-stars' : ''));
         b.type = 'button';
         // v20: every gift is bought with points
-        const price = S('app_points_n', { n: g.price });
-        b.append(el('b', 'gift-tile__emoji', GIFTS[g.code] || '🎁'), el('span', null, S('app_gift_' + g.code)), el('small', null, price));
+        const price = el('small', null, S('app_points_n', { n: g.price }));
+        tiles.push([price, g]);
+        b.append(el('b', 'gift-tile__emoji', GIFTS[g.code] || '🎁'), el('span', null, S('app_gift_' + g.code)), price);
         if (g.premium) { const l = el('i', 'plus-tile__lock'); l.appendChild(icon('crown')); b.appendChild(l); }
         if (g.base && g.price < g.base) b.appendChild(el('i', 'gift-tile__sale', '-' + Math.round(100 - (g.price * 100) / g.base) + '%'));
         b.addEventListener('click', () => {
           if (locked) { needPremium(S('app_send_gift'), S('app_gift_premium')); return; }
+          const n = count;
+          const total = g.price * n;
           const have = (state.user && state.user.points) || 0;
-          if (have < g.price && K.shop) { K.closeSheet(); K.shop.needPoints(g.price); return; }
-          ui.busy(b, async () => {
-            const r = await api('/api/people/' + card.id + '/gift', { gift: g.code, anonymous });
+          if (have < total && K.shop) { K.closeSheet(); K.shop.needPoints(total); return; }
+          const label = (GIFTS[g.code] || '🎁') + (n > 1 ? ' ×' + n : '');
+          const go = () => ui.busy(b, async () => {
+            const r = await api('/api/people/' + card.id + '/gift', { gift: g.code, anonymous, count: n });
             setPoints(r.points);
             K.closeSheet();
-            fx([GIFTS[g.code], '✨'], 18);
+            fx(Array(Math.min(n, 8)).fill(GIFTS[g.code]).concat(['✨']), Math.min(18 + n * 2, 60));
             haptic('success');
             toast(S('app_gift_sent'), 'success');
-            if (state.chat === 'chat' && state.partner && state.partner.id === card.id) K.addSystem(S('app_gift_sent_chat', { gift: GIFTS[g.code] }));
+            if (state.chat === 'chat' && state.partner && state.partner.id === card.id) K.addSystem(S('app_gift_sent_chat', { gift: label }));
           });
+          if (n > 1) {
+            // many at once: say the total before spending it
+            K.confirmSheet(label, S('app_gift_qty_confirm', { n, gift: S('app_gift_' + g.code), total }), '🪙 ' + total, false, go);
+          } else go();
         });
         grid.appendChild(b);
       });
       body.appendChild(grid);
+      paint();
       const anon = ui.toggleRow(S('app_gift_anonymous'), S('app_gift_anonymous_sub'), false, (v, sw) => {
         if (v && !premium()) { sw.checked = false; needPremium(S('app_gift_anonymous'), S('app_gift_premium')); return; }
         anonymous = v;
@@ -1137,11 +1174,13 @@
       case 'wyr_vote': onWyrVote(msg); break;
       case 'gift': {
         const name = msg.from ? K.social.displayName(msg.from) : S('app_secret_admirer');
-        fx([GIFTS[msg.gift] || '🎁', '✨'], 24);
+        const n = msg.count > 1 ? msg.count : 1;
+        const label = (GIFTS[msg.gift] || '🎁') + (n > 1 ? ' ×' + n : '');
+        fx(Array(Math.min(n, 8)).fill(GIFTS[msg.gift] || '🎁').concat(['✨']), Math.min(24 + n * 2, 70));
         haptic('success');
-        toast(S('app_gift_received', { name, gift: GIFTS[msg.gift] || '🎁' }), 'success');
+        toast(S('app_gift_received', { name, gift: label }), 'success');
         if (state.chat === 'chat' && msg.from && state.partner && msg.from.id === state.partner.id) {
-          K.addSystem(S('app_gift_received_chat', { gift: GIFTS[msg.gift] || '🎁' }));
+          K.addSystem(S('app_gift_received_chat', { gift: label }));
         }
         K.social.loadMe();
         break;

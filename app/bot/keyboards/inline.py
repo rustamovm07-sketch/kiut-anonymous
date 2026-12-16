@@ -63,6 +63,7 @@ def main_menu(lang: str, url: str, staff: bool = False) -> InlineKeyboardMarkup:
     rows.append([InlineKeyboardButton(text=t(lang, "btn_ask"), callback_data=AskCB(action="mine").pack())])
     if url:  # v23 bonus quests (points / Premium / gifts), v24 Mafia (the game page in the app)
         rows.append([_menu(t(lang, "btn_quests"), "quests"), _web(t(lang, "btn_mafia"), url, "mafia")])
+        rows.append([_web(t(lang, "btn_voice_room"), url, "voiceroom")])  # v24.2 the live voice room
     else:
         rows.append([_menu(t(lang, "btn_quests"), "quests")])
     # v23: the whole student day right in the bot (no app needed): today, week, deadlines, attendance
